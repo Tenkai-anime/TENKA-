@@ -73,11 +73,20 @@ await task('video-baglantilari', async () => {
   // Her çalışmada en fazla 30 bölüm, sırayla.
   const eps = (await db.collectionGroup('episodes').get()).docs.filter(d => d.data().sources?.length); stats.reads += eps.length
   const start = eps.length ? (Math.floor(Date.now() / 21600000) * 30) % eps.length : 0
-  for (const d of eps.slice(start, start + 30)) for (const s of d.data().sources) {
-    if (safeUrl(s.url) && !(await alive(s.url).catch(() => false))) {
-      stats.brokenLinks++
-      await db.doc(`errors/link-${d.ref.path.replaceAll('/', '-')}`).set({ at: Date.now(), page: d.ref.path, message: `Video bağlantısı çalışmıyor: ${s.label}` }); stats.writes++
+  for (const d of eps.slice(start, start + 30)) {
+    let changed = false
+    const sources = []
+    for (const s of d.data().sources) {
+      // Ağ hatasında durum değiştirilmez.
+      const ok = safeUrl(s.url) ? await alive(s.url).catch(() => null) : false
+      if (ok === null) { sources.push(s); continue }
+      sources.push({ ...s, status: ok ? 'ok' : 'broken', checkedAt: Date.now() }); changed = true
+      if (!ok) {
+        stats.brokenLinks++
+        await db.doc(`errors/link-${d.ref.path.replaceAll('/', '-')}`).set({ at: Date.now(), page: d.ref.path, message: `Video bağlantısı çalışmıyor: ${s.label}` }); stats.writes++
+      }
     }
+    if (changed) { await d.ref.update({ sources }); stats.writes++ }
   }
 })
 

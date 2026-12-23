@@ -1,5 +1,9 @@
-export type Anime = { id: number; title: string; cover: string; banner?: string; description?: string; genres: string[]; score?: number; episodes?: number; status?: string; season?: string; year?: number; idMal?: number; altTitles?: string[]; official?: { title: string; thumbnail: string; url: string; site: string }[]; published?: boolean; addedAt?: number; locked?: boolean; related?: { id: number; title: string; relation: string }[]; nextEpisode?: number; nextAiringAt?: number }
-export type Source = { label: string; type: 'file' | 'youtube'; url: string }
+export type Anime = { id: number; title: string; cover: string; banner?: string; description?: string; genres: string[]; score?: number; episodes?: number; status?: string; season?: string; year?: number; idMal?: number; duration?: number; altTitles?: string[]; official?: { title: string; thumbnail: string; url: string; site: string }[]; published?: boolean; addedAt?: number; locked?: boolean; related?: { id: number; title: string; relation: string }[]; nextEpisode?: number; nextAiringAt?: number }
+export type Source = {
+  label: string; type: 'file' | 'youtube'; url: string
+  provider?: string; videoId?: string; embedUrl?: string; audio?: string; status?: 'ok' | 'broken'; checkedAt?: number
+  animeId?: number; seasonId?: number; episode?: number
+}
 export type Episode = { number: number; title: string; airDate?: string; sources: Source[]; subtitle?: string; published: boolean; thumbnail?: string; watchUrl?: string; watchSite?: string }
 export type Entry = { animeId: number; title: string; cover: string; episode?: number; position?: number; duration?: number; at: number }
 export type User = { uid: string; email: string; name: string; admin: boolean; mod: boolean; blocked: boolean }

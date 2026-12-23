@@ -43,7 +43,7 @@ function Episodes() {
   const load = (text: string, by = 0) => { const cues = shift(parseSubtitles(text), by); setProblems(checkSubtitles(cues)); setVtt(toVtt(cues)) }
   const submit = (e: FormEvent<HTMLFormElement>) => {
     const f = fields(e)
-    const sources: Source[] = f.sources.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [label, url] = l.split('|').map(s => s.trim()); return { label, url, type: url && youtubeId(url) ? 'youtube' : 'file' } })
+    const sources: Source[] = f.sources.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [label, url] = l.split('|').map(s => s.trim()); return edit?.sources.find(s => s.url === url && s.label === label) ?? { label, url, type: url && youtubeId(url) ? 'youtube' : 'file' } })
     run(async () => {
       if (sources.some(s => !s.url || !safeUrl(s.url))) throw new Error('Her satır "etiket | https://adres" biçiminde olmalı.')
       if (sources.length && !f.rights) throw new Error('Kaynak eklemek için yayın hakkını onaylayın.')

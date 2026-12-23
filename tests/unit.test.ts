@@ -36,7 +36,8 @@ describe('güvenlik ve dayanıklılık', () => {
 })
 
 import { episodeNumber, mergeAnime, planEpisodes, status } from '../src/lib/importer.ts'
-import { matchesTitle, playable } from '../src/lib/youtube.ts'
+import { usable } from '../src/lib/logic.ts'
+import { matchesTitle, minLength, problem, toSource } from '../src/lib/youtube.ts'
 const anime = { id: 1, title: 'X', cover: 'c', description: 'd', genres: ['Action'], year: 2020, status: 'FINISHED', episodes: 2, official: [{ title: 'Episode 1 - Başlangıç', thumbnail: 'https://i/1.jpg', url: 'http://site.com/1', site: 'Crunchyroll' }] }
 describe('içerik ekleme', () => {
   it('bölüm numarasını okur', () => { expect(episodeNumber('Show Episode 07 [English Sub]')).toBe(7); expect(episodeNumber('Fragman 2024')).toBe(0); expect(episodeNumber('Dizi 12. Bölüm')).toBe(12) })
@@ -51,7 +52,7 @@ describe('içerik ekleme', () => {
     expect(planEpisodes(anime, [], first)).toEqual([])
     const withVideo = { ...first[1], title: '', sources: [{ label: 'a', type: 'file' as const, url: 'https://a/v' }] }
     expect(planEpisodes(anime, [{ number: 2, title: 'İki', airDate: '' }], [first[0], withVideo])[0].sources).toHaveLength(1)
-    expect(status(anime, first)).toMatchObject({ info: true, episodes: true, verified: 0, official: 1 })
+    expect(status(anime, first)).toMatchObject({ info: true, episodes: true, verified: 0, links: 0 })
   })
 })
 describe('YouTube doğrulama', () => {
@@ -60,11 +61,20 @@ describe('YouTube doğrulama', () => {
     expect(matchesTitle('Spy Family Season 2', ['Spy Family'])).toBe(false)
     expect(matchesTitle('Other Spy Family', ['Spy Family'])).toBe(false)
   })
-  it('Türkiye engeli ve gömme izni', () => {
-    const v = (r?: object, embeddable = true) => ({ status: { embeddable, privacyStatus: 'public' }, contentDetails: { regionRestriction: r } })
-    expect(playable(v())).toBe(true)
-    expect(playable(v({ allowed: ['IN', 'TH'] }))).toBe(false)
-    expect(playable(v({ blocked: ['TR'] }))).toBe(false)
-    expect(playable(v(undefined, false))).toBe(false)
+  it('yalnızca tam, gömülebilir ve Türkiye\'ye açık bölümü kabul eder', () => {
+    const v = (o: { region?: object; embeddable?: boolean; title?: string; duration?: string } = {}) => ({ snippet: { title: o.title ?? 'X Episode 1' }, status: { embeddable: o.embeddable ?? true, privacyStatus: 'public' }, contentDetails: { duration: o.duration ?? 'PT23M40S', regionRestriction: o.region } })
+    const min = minLength(24)
+    expect(problem(v(), min)).toBe('')
+    expect(problem(v({ region: { allowed: ['IN'] } }), min)).toContain('Türkiye')
+    expect(problem(v({ region: { blocked: ['TR'] } }), min)).toContain('Türkiye')
+    expect(problem(v({ embeddable: false }), min)).toContain('gömül')
+    expect(problem(v({ title: 'X Episode 1 Preview' }), min)).toBe('fragman veya kesit')
+    expect(problem(v({ duration: 'PT2M' }), min)).toContain('tam bölüm değil')
+    expect(minLength(0)).toBe(18)
+  })
+  it('kaynak kaydı alanları ve bozuk kaynak', () => {
+    const s = toSource({ number: 3, videoId: 'abcdefghijk', title: '', channel: 'K', minutes: 23, playlist: '', audio: 'ja' }, 7, 1)
+    expect(s).toMatchObject({ provider: 'YouTube', animeId: 7, seasonId: 7, episode: 3, audio: 'ja', status: 'ok' })
+    expect(usable([s, { ...s, status: 'broken' as const }])).toHaveLength(1)
   })
 })

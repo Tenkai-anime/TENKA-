@@ -15,3 +15,8 @@ export async function retry<T>(fn: () => Promise<T>, tries = 3, wait = 2000): Pr
     try { return await fn() } catch (e) { if (i >= tries) throw e; await new Promise(r => setTimeout(r, wait * 2 ** (i - 1))) }
   }
 }
+
+/** Kontrolde bozuk bulunan kaynak oynatılabilir sayılmaz. */
+export const usable = <T extends { url: string; status?: string }>(sources: T[]) => sources.filter(s => s.status !== 'broken' && safeUrl(s.url))
+const LANG: Record<string, string> = { ja: 'Japonca', en: 'İngilizce', tr: 'Türkçe', ko: 'Korece', zh: 'Çince' }
+export const audioName = (code?: string) => code ? LANG[code.split('-')[0]] ?? code : 'Belirtilmemiş'

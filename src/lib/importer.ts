@@ -1,4 +1,4 @@
-import { airedCount, safeUrl } from './logic.ts'
+import { airedCount, safeUrl, usable } from './logic.ts'
 import type { Anime, Episode } from '../types.ts'
 
 export type EpisodeInfo = { number: number; title: string; airDate: string }
@@ -50,11 +50,11 @@ export function planEpisodes(anime: Anime, info: EpisodeInfo[], existing: Episod
   return out
 }
 export function status(a: Anime, eps: Episode[]) {
-  const expected = airedCount(a), verified = eps.filter(e => e.sources.length).length
+  const expected = airedCount(a), verified = eps.filter(e => usable(e.sources).length).length, links = eps.reduce((n, e) => n + usable(e.sources).length, 0)
   return {
     info: !!(a.title && a.cover && a.description && a.genres.length),
     season: !!(a.year || a.season),
     episodes: eps.length > 0 && eps.length >= expected && eps.every(e => e.title),
-    count: eps.length, expected, verified, official: eps.filter(e => !e.sources.length && e.watchUrl).length
+    count: eps.length, expected, verified, links
   }
 }
