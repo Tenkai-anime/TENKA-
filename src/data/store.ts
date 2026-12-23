@@ -75,9 +75,13 @@ export const reportError = (message: string) => { if (app && auth().currentUser)
 
 export async function rating(animeId: number, uid?: string) {
   if (!app) return { average: 0, count: 0, mine: 0 }
-  const q = F.query(F.collection(db(), 'ratings'), F.where('animeId', '==', animeId))
-  const [all, mine] = await Promise.all([F.getAggregateFromServer(q, { average: F.average('score'), count: F.count() }), uid ? F.getDoc(F.doc(db(), 'ratings', `${animeId}_${uid}`)) : undefined])
-  return { average: all.data().average ?? 0, count: all.data().count, mine: (mine?.data()?.score ?? 0) as number }
+  // Her puan değeri ayrı sayılır: yalnızca eşitlik filtresi olduğu için ek dizin gerekmez.
+  const scores = Array.from({ length: 10 }, (_, i) => i + 1)
+  const [counts, mine] = await Promise.all([
+    Promise.all(scores.map(n => F.getCountFromServer(F.query(F.collection(db(), 'ratings'), F.where('animeId', '==', animeId), F.where('score', '==', n))).then(s => s.data().count))),
+    uid ? F.getDoc(F.doc(db(), 'ratings', `${animeId}_${uid}`)) : undefined])
+  const count = counts.reduce((a, b) => a + b, 0)
+  return { average: count ? counts.reduce((a, c, i) => a + c * (i + 1), 0) / count : 0, count, mine: (mine?.data()?.score ?? 0) as number }
 }
 export const rate = (animeId: number, uid: string, score: number) => F.setDoc(F.doc(db(), 'ratings', `${animeId}_${uid}`), { animeId, uid, score })
 export async function reviews(animeId: number, uid?: string) {
