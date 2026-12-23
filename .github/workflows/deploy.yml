@@ -1,0 +1,33 @@
+# Yalnızca elle çalışır: düğmeye basmanız yayın onayıdır. Eski bir sürüm kimliği girerek geri alabilirsiniz.
+name: Yayınla
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: 'Sürüm (boş = son hali)', required: false }
+permissions: { contents: read }
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      VITE_FB_API_KEY: ${{ vars.VITE_FB_API_KEY }}
+      VITE_FB_AUTH_DOMAIN: ${{ vars.VITE_FB_AUTH_DOMAIN }}
+      VITE_FB_PROJECT_ID: ${{ vars.VITE_FB_PROJECT_ID }}
+      VITE_FB_APP_ID: ${{ vars.VITE_FB_APP_ID }}
+      VITE_APPCHECK_KEY: ${{ vars.VITE_APPCHECK_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.ref || github.ref }}', fetch-depth: 2 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npm test && npm run test:rules && npm run build
+      - name: Firebase'e yayınla
+        env: { SA: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx firebase deploy --only hosting,firestore:rules --project "$VITE_FB_PROJECT_ID"
+      - run: node scripts/release.ts
+        env: { FIREBASE_SERVICE_ACCOUNT: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }

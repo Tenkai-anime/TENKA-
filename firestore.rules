@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+    function active() { return signedIn() && !exists(/databases/$(db)/documents/blocked/$(request.auth.uid)); }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Yönetici kaydı yalnızca Firebase konsolundan eklenir.
+    match /admins/{uid} { allow get: if owner(uid); allow write: if false; }
+    match /blocked/{uid} { allow get: if owner(uid) || isAdmin(); allow list, write: if isAdmin(); }
+
+    match /users/{uid} {
+      allow read: if owner(uid) || isAdmin();
+      allow create, update: if owner(uid) && active()
+        && request.resource.data.keys().hasOnly(['name','email','createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.email == request.auth.token.email;
+      match /{kind}/{item} {
+        allow read, delete: if owner(uid) && kind in ['favorites','watchlist','history'];
+        allow create, update: if owner(uid) && active() && kind in ['favorites','watchlist','history']
+          && request.resource.data.keys().hasOnly(['animeId','title','cover','episode','position','at'])
+          && request.resource.data.title is string && request.resource.data.title.size() <= 200;
+      }
+    }
+
+    match /anime/{id} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow write: if isAdmin();
+      match /episodes/{n} {
+        allow read: if resource.data.published == true || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+    match /announcements/{id} { allow read: if true; allow write: if isAdmin(); }
+
+    match /support/{id} {
+      allow create: if active() && request.resource.data.keys().hasOnly(['uid','email','message','at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.message is string && request.resource.data.message.size() <= 1000;
+      allow read, delete: if isAdmin();
+    }
+    match /errors/{id} {
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['message','page','at'])
+        && request.resource.data.message is string && request.resource.data.message.size() <= 500;
+      allow read, delete: if isAdmin();
+    }
+    match /commands/{id} { allow read, create, update: if isAdmin(); }
+    match /logs/{id} { allow read, create: if isAdmin(); allow update, delete: if false; }
+    match /suggestions/{id} { allow read, write: if isAdmin(); }
+    match /tasks/{id} { allow read, write: if isAdmin(); }
+    // runs ve releases yalnızca sunucu betikleri (Admin SDK) tarafından yazılır.
+    match /runs/{id} { allow read: if isAdmin(); }
+    match /releases/{id} { allow read: if isAdmin(); }
+  }
+}

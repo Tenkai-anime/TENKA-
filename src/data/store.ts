@@ -1,0 +1,74 @@
+import { initializeApp } from 'firebase/app'
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check'
+import * as A from 'firebase/auth'
+import * as F from 'firebase/firestore'
+import type { Anime, Doc, Entry, Episode, Kind, User } from '../types.ts'
+
+const env = import.meta.env
+export const configured = !!env.VITE_FB_PROJECT_ID
+const app = configured ? initializeApp({ apiKey: env.VITE_FB_API_KEY, authDomain: env.VITE_FB_AUTH_DOMAIN, projectId: env.VITE_FB_PROJECT_ID, appId: env.VITE_FB_APP_ID }) : null
+if (app && env.VITE_APPCHECK_KEY) initializeAppCheck(app, { provider: new ReCaptchaV3Provider(env.VITE_APPCHECK_KEY), isTokenAutoRefreshEnabled: true })
+const auth = () => { if (!app) throw new Error('Firebase henüz bağlanmadı.'); return A.getAuth(app) }
+const db = () => { if (!app) throw new Error('Firebase henüz bağlanmadı.'); return F.getFirestore(app) }
+const rows = (s: F.QuerySnapshot) => s.docs.map(d => ({ ...d.data(), id: d.id }) as Doc)
+
+export function watchUser(cb: (u: User | null) => void) {
+  if (!app) { cb(null); return () => {} }
+  return A.onAuthStateChanged(auth(), async u => {
+    if (!u) return cb(null)
+    const has = (c: string) => F.getDoc(F.doc(db(), c, u.uid)).then(d => d.exists()).catch(() => false)
+    const [admin, blocked] = await Promise.all([has('admins'), has('blocked')])
+    cb({ uid: u.uid, email: u.email!, name: u.displayName || u.email!.split('@')[0], admin, blocked })
+  })
+}
+export async function register(name: string, email: string, pass: string) {
+  const c = await A.createUserWithEmailAndPassword(auth(), email, pass)
+  await A.updateProfile(c.user, { displayName: name })
+  await F.setDoc(F.doc(db(), 'users', c.user.uid), { name, email: c.user.email, createdAt: Date.now() })
+  await A.sendEmailVerification(c.user)
+}
+export const login = (e: string, p: string) => A.signInWithEmailAndPassword(auth(), e, p)
+export const logout = () => A.signOut(auth())
+export const resetPassword = (e: string) => A.sendPasswordResetEmail(auth(), e)
+export async function rename(name: string) {
+  const u = auth().currentUser!
+  await A.updateProfile(u, { displayName: name })
+  const ref = F.doc(db(), 'users', u.uid), old = await F.getDoc(ref)
+  await F.setDoc(ref, { name, email: u.email, createdAt: old.data()?.createdAt ?? Date.now() })
+}
+
+export async function library(uid: string, kind: Kind): Promise<Entry[]> {
+  return (await F.getDocs(F.query(F.collection(db(), 'users', uid, kind), F.orderBy('at', 'desc'), F.limit(60)))).docs.map(d => d.data() as Entry)
+}
+export const saveEntry = (uid: string, kind: Kind, e: Entry) => F.setDoc(F.doc(db(), 'users', uid, kind, String(e.animeId)), e)
+export const removeEntry = (uid: string, kind: Kind, id: number) => F.deleteDoc(F.doc(db(), 'users', uid, kind, String(id)))
+export const getEntry = async (uid: string, kind: Kind, id: number) => (await F.getDoc(F.doc(db(), 'users', uid, kind, String(id)))).data() as Entry | undefined
+
+export async function catalog(all = false): Promise<Anime[]> {
+  if (!app) return []
+  const c = F.collection(db(), 'anime')
+  return (await F.getDocs(all ? F.query(c, F.limit(200)) : F.query(c, F.where('published', '==', true), F.limit(200)))).docs.map(d => d.data() as Anime)
+}
+export const getAnime = async (id: number) => app ? (await F.getDoc(F.doc(db(), 'anime', String(id)))).data() as Anime | undefined : undefined
+export async function episodes(animeId: number, all = false): Promise<Episode[]> {
+  if (!app) return []
+  const c = F.collection(db(), 'anime', String(animeId), 'episodes')
+  const s = await F.getDocs(all ? c : F.query(c, F.where('published', '==', true)))
+  return s.docs.map(d => d.data() as Episode).sort((a, b) => a.number - b.number)
+}
+export async function list(name: string, order = 'at', max = 50): Promise<Doc[]> {
+  if (!app) return []
+  return rows(await F.getDocs(F.query(F.collection(db(), name), F.orderBy(order, 'desc'), F.limit(max))))
+}
+export const add = (name: string, data: object) => F.addDoc(F.collection(db(), name), data)
+export const count = async (name: string) => (await F.getCountFromServer(F.collection(db(), name))).data().count
+
+/** Yönetici işlemi: değişiklik ve denetim kaydı tek seferde yazılır. */
+async function audited(action: string, apply: (b: F.WriteBatch) => void) {
+  const b = F.writeBatch(db()); apply(b)
+  b.set(F.doc(F.collection(db(), 'logs')), { action, by: auth().currentUser!.email, at: Date.now() })
+  await b.commit()
+}
+export const put = (path: string, data: object, action: string) => audited(action, b => b.set(F.doc(db(), path), data, { merge: true }))
+export const remove = (path: string, action: string) => audited(action, b => b.delete(F.doc(db(), path)))
+export const reportError = (message: string) => { if (app && auth().currentUser) add('errors', { message: message.slice(0, 500), page: location.pathname, at: Date.now() }).catch(() => {}) }

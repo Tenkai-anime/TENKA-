@@ -1,0 +1,26 @@
+# TENKAİ
+
+React + TypeScript + Firebase (Spark) + GitHub Actions. Ücretli servis gerektirmez.
+
+## İlk kurulum
+1. https://console.firebase.google.com adresinde proje açın (Spark planında kalın; kart eklemeyin).
+2. Authentication > Sign-in method: E-posta/Şifre'yi açın.
+3. Firestore Database oluşturun (production mode).
+4. Proje ayarları > Web uygulaması ekleyin; değerleri GitHub deposunda Settings > Secrets and variables > Actions > Variables altına
+   `VITE_FB_API_KEY`, `VITE_FB_AUTH_DOMAIN`, `VITE_FB_PROJECT_ID`, `VITE_FB_APP_ID` olarak girin.
+5. Proje ayarları > Service accounts > Generate new private key. JSON içeriğini yalnızca GitHub **Secrets** altına
+   `FIREBASE_SERVICE_ACCOUNT` adıyla yapıştırın. Depoya veya sohbete koymayın.
+   Yayında yetki hatası olursa bu hesaba Google Cloud IAM'de "Firebase Hosting Admin" ve "Firebase Rules Admin" rollerini ekleyin.
+6. GitHub > Actions > **Yayınla** > Run workflow. Bu düğme yayın onayınızdır.
+7. Sitede üye olun. Firebase konsolunda Authentication listesinden kendi UID'nizi kopyalayın; Firestore'da `admins` koleksiyonuna
+   bu UID'yi belge kimliği olarak ekleyin. Yönetici paneli: `/control`.
+8. İsteğe bağlı: App Check (reCAPTCHA v3) site anahtarını `VITE_APPCHECK_KEY` değişkenine ekleyin, sitede sorun olmadığını görünce zorunlu yapın.
+
+## Günlük kullanım
+- Katalog: `/control` > Katalog. Bölüm, video ve altyazı: ilgili sekme.
+- TENKAİ AI: GitHub Actions 6 saatte bir çalıştırır (gecikebilir; depo 60 gün hareketsiz kalırsa GitHub zamanlamayı kapatır).
+- Altyazı üretimi: `scripts/subtitles.py` (kendi bilgisayarınızda), çıkan SRT/VTT dosyasını panelden yükleyin.
+- Geri alma: **Yayınla** iş akışını eski sürümün kimliğiyle çalıştırın (Sürümler sekmesinde görünür).
+
+## Geliştirme
+`npm ci`, `.env.example` dosyasını `.env.local` olarak kopyalayın, `npm run dev`. Testler: `npm test`, `npm run test:rules` (Java 21 gerekir).
