@@ -61,10 +61,17 @@ export const saveEntry = (uid: string, kind: Kind, e: Entry) => F.setDoc(F.doc(d
 export const removeEntry = (uid: string, kind: Kind, id: number) => F.deleteDoc(F.doc(db(), 'users', uid, kind, String(id)))
 export const getEntry = async (uid: string, kind: Kind, id: number) => (await F.getDoc(F.doc(db(), 'users', uid, kind, String(id)))).data() as Entry | undefined
 
-export async function catalog(all = false): Promise<Anime[]> {
+let cached: { at: number; list: Promise<Anime[]> } | null = null
+/** Ziyaretçi kataloğu 5 dakika bellekte tutulur (ücretsiz okuma kotası için). */
+export function catalog(all = false): Promise<Anime[]> {
+  if (all) return fetchCatalog(true)
+  if (!cached || Date.now() - cached.at > 300_000) { cached = { at: Date.now(), list: fetchCatalog(false) }; cached.list.catch(() => { cached = null }) }
+  return cached.list
+}
+async function fetchCatalog(all: boolean): Promise<Anime[]> {
   if (!app) return []
   const c = F.collection(db(), 'anime')
-  return (await F.getDocs(all ? F.query(c, F.limit(200)) : F.query(c, F.where('published', '==', true), F.limit(200)))).docs.map(d => d.data() as Anime)
+  return (await F.getDocs(all ? F.query(c, F.limit(500)) : F.query(c, F.where('published', '==', true), F.limit(400)))).docs.map(d => d.data() as Anime)
 }
 export const getAnime = async (id: number) => app ? (await F.getDoc(F.doc(db(), 'anime', String(id)))).data() as Anime | undefined : undefined
 export async function episodes(animeId: number, all = false): Promise<Episode[]> {
@@ -115,3 +122,10 @@ export const deleteReview = (id: string) => F.deleteDoc(F.doc(db(), 'reviews', i
 export const like = (id: string, uid: string, on: boolean) => on ? F.setDoc(F.doc(db(), 'reviews', id, 'likes', uid), { at: Date.now() }) : F.deleteDoc(F.doc(db(), 'reviews', id, 'likes', uid))
 export const report = (r: Review, uid: string) => F.setDoc(F.doc(db(), 'reports', `${r.id}_${uid}`), { reviewId: r.id, uid, text: r.text, at: Date.now() })
 export const dismiss = (path: string) => F.deleteDoc(F.doc(db(), path))
+
+/** Onaylanmış toplu ekleme: anime ve bölümler 400'lük gruplar halinde yazılır. */
+export async function importAnime(anime: Anime, eps: Episode[], action: string) {
+  const writes: [string, object][] = [[`anime/${anime.id}`, anime], ...eps.map(e => [`anime/${anime.id}/episodes/${e.number}`, e] as [string, object])]
+  for (let i = 0; i < writes.length; i += 400) await audited(action, b => writes.slice(i, i + 400).forEach(([p, d]) => b.set(F.doc(db(), p), d, { merge: true })))
+  cached = null
+}

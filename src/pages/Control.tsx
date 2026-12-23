@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { State, useAsync, useUser } from '../components/ui.tsx'
 import * as db from '../data/store.ts'
+import { BulkAdd, Report, VideoFinder } from './Studio.tsx'
 import { fetchAnime } from '../lib/anilist.ts'
 import { checkSubtitles, parseSubtitles, shift, toVtt } from '../lib/subtitles.ts'
 import { safeUrl, youtubeId } from '../lib/logic.ts'
@@ -106,7 +107,7 @@ const Reports = () => <Rows name="reports" empty="Bildirilen yorum yok." render=
   <button className="chip" onClick={async () => { await db.deleteReview(r.reviewId); await db.dismiss(`reports/${r.id}`); reload() }}>Yorumu sil</button>
   <button className="chip" onClick={async () => { await db.dismiss(`reports/${r.id}`); reload() }}>Bildirimi kapat</button></>} />
 const TABS: Record<string, () => React.ReactNode> = {
-  'Durum': () => <Status />, 'Katalog': () => <Catalog />, 'Bölüm / Video / Altyazı': () => <Episodes />, 'Kullanıcılar': () => <Users />,
+  'Durum': () => <Status />, 'Toplu Ekle': () => <BulkAdd />, 'Video Bul': () => <VideoFinder />, 'Eksik Raporu': () => <Report />, 'Katalog': () => <Catalog />, 'Bölüm / Video / Altyazı': () => <Episodes />, 'Kullanıcılar': () => <Users />,
   'Komutlar': () => <Commands />,
   'Moderasyon': () => <Reports />,
   'Başarısız görevler': () => <Rows name="tasks" render={t => <>{t.id} · {t.error} · {t.attempts} deneme · {when(t.at)}</>} />,

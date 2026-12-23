@@ -159,3 +159,7 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 .link{border:0;background:none;color:var(--soft);align-self:center;padding:6px}
 .wall ul{list-style:none;margin-top:12px;color:#d9d0ee}
 .signed{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:40px;text-align:center}.signed em{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#9b30ff,#3a0e7e);font-size:40px;font-style:normal;font-weight:900;box-shadow:0 0 30px #9b30ff88}
+
+.eps.tall img{width:92px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none}.eps a,.eps .off{min-width:0}.eps .off{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:10px;opacity:.65}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin:12px 0}.pickgrid label{display:flex;flex-direction:column;gap:4px;border:2px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;font-size:13px}.pickgrid label.on{border-color:var(--neon)}.pickgrid img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px}
+.table{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}

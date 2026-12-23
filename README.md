@@ -18,9 +18,11 @@ React + TypeScript + Firebase (Spark) + GitHub Actions. Ücretli servis gerektir
 
 ## Günlük kullanım
 - Katalog: `/control` > Katalog. Bölüm, video ve altyazı: ilgili sekme.
-- TENKAİ AI: GitHub Actions 6 saatte bir çalıştırır (gecikebilir; depo 60 gün hareketsiz kalırsa GitHub zamanlamayı kapatır).
+- TENKAİ AI: GitHub Actions günde bir kez çalıştırır (gecikebilir; depo 60 gün hareketsiz kalırsa GitHub zamanlamayı kapatır).
 - Altyazı üretimi: `scripts/subtitles.py` (kendi bilgisayarınızda), çıkan SRT/VTT dosyasını panelden yükleyin.
 - Geri alma: **Yayınla** iş akışını eski sürümün kimliğiyle çalıştırın (Sürümler sekmesinde görünür).
 
 ## Geliştirme
 `npm ci`, `.env.example` dosyasını `.env.local` olarak kopyalayın, `npm run dev`. Testler: `npm test`, `npm run test:rules` (Java 25 gerekir).
+- Toplu ekleme: TENKAİ CONTROL → "Toplu Ekle" (önizleme ve onay ister). Eksik bölüm bilgileri: "Eksik Raporu".
+- Video: "Video Bul" sekmesi. Google Cloud Console'da "YouTube Data API v3" açıp bir API anahtarı oluşturun ve anahtarı yalnızca panele yazın (depoya eklemeyin). Yalnızca resmi, Türkiye'den açılan ve gömülebilen videolar önerilir.

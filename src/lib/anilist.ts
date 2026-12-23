@@ -1,8 +1,8 @@
 import type { Anime } from '../types.ts'
-const FIELDS = `id title{romaji english} coverImage{large extraLarge} bannerImage description(asHtml:false) genres averageScore episodes status season seasonYear isAdult nextAiringEpisode{episode airingAt} relations{edges{relationType node{id type title{romaji english}}}}`
+const FIELDS = `id idMal synonyms streamingEpisodes{title thumbnail url site} title{romaji english} coverImage{large extraLarge} bannerImage description(asHtml:false) genres averageScore episodes status season seasonYear isAdult nextAiringEpisode{episode airingAt} relations{edges{relationType node{id type title{romaji english}}}}`
 export function mapMedia(m: any): Anime {
   return {
-    id: m.id, title: m.title.english || m.title.romaji, cover: m.coverImage?.extraLarge || m.coverImage?.large || '', banner: m.bannerImage || '',
+    id: m.id, idMal: m.idMal || 0, altTitles: [m.title.romaji, m.title.english, ...(m.synonyms || [])].filter(Boolean).slice(0, 8), official: (m.streamingEpisodes || []).slice(0, 100).map((e: any) => ({ title: e.title || '', thumbnail: e.thumbnail || '', url: e.url || '', site: e.site || '' })), title: m.title.english || m.title.romaji, cover: m.coverImage?.extraLarge || m.coverImage?.large || '', banner: m.bannerImage || '',
     description: (m.description || '').replace(/<[^>]+>/g, ''), genres: m.genres || [], score: m.averageScore ? m.averageScore / 10 : 0, episodes: m.episodes || 0,
     status: m.status || '', season: m.season || '', year: m.seasonYear || 0, nextEpisode: m.nextAiringEpisode?.episode || 0, nextAiringAt: m.nextAiringEpisode?.airingAt || 0,
     related: (m.relations?.edges || []).filter((e: any) => e.node.type === 'ANIME' && ['PREQUEL', 'SEQUEL', 'SIDE_STORY'].includes(e.relationType)).map((e: any) => ({ id: e.node.id, title: e.node.title.english || e.node.title.romaji, relation: e.relationType }))
@@ -26,5 +26,5 @@ export async function fetchAnime(q: Query = {}): Promise<Anime[]> {
   const list = (await res.json()).data.Page.media.map(mapMedia)
   cache.set(key, list); return list
 }
-export const GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller']
-export const GENRE_TR: Record<string, string> = { Action: 'Aksiyon', Adventure: 'Macera', Comedy: 'Komedi', Drama: 'Dram', Fantasy: 'Fantastik', Horror: 'Korku', Mystery: 'Gizem', Romance: 'Romantik', 'Sci-Fi': 'Bilim Kurgu', 'Slice of Life': 'Günlük Yaşam', Sports: 'Spor', Supernatural: 'Doğaüstü', Thriller: 'Gerilim' }
+export const GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller']
+export const GENRE_TR: Record<string, string> = { Action: 'Aksiyon', Adventure: 'Macera', Comedy: 'Komedi', Drama: 'Dram', Ecchi: 'Ecchi', 'Mahou Shoujo': 'Büyülü Kız', Mecha: 'Mecha', Music: 'Müzik', Psychological: 'Psikolojik', Fantasy: 'Fantastik', Horror: 'Korku', Mystery: 'Gizem', Romance: 'Romantik', 'Sci-Fi': 'Bilim Kurgu', 'Slice of Life': 'Günlük Yaşam', Sports: 'Spor', Supernatural: 'Doğaüstü', Thriller: 'Gerilim' }
