@@ -6,8 +6,8 @@ React + TypeScript + Firebase (Spark) + GitHub Actions. Ücretli servis gerektir
 1. https://console.firebase.google.com adresinde proje açın (Spark planında kalın; kart eklemeyin).
 2. Authentication > Sign-in method: E-posta/Şifre'yi açın.
 3. Firestore Database oluşturun (production mode).
-4. Proje ayarları > Web uygulaması ekleyin; değerleri GitHub deposunda Settings > Secrets and variables > Actions > Variables altına
-   `VITE_FB_API_KEY`, `VITE_FB_AUTH_DOMAIN`, `VITE_FB_PROJECT_ID`, `VITE_FB_APP_ID` olarak girin.
+4. Web ayarları (`VITE_FB_*`) için bir şey yapmanız gerekmez: **Yayınla** bunları Firebase'den okur, web uygulaması yoksa oluşturur.
+   İsterseniz GitHub Variables ile elle de verebilirsiniz.
 5. Proje ayarları > Service accounts > Generate new private key. JSON içeriğini yalnızca GitHub **Secrets** altına
    `FIREBASE_SERVICE_ACCOUNT` adıyla yapıştırın. Depoya veya sohbete koymayın.
    Yayında yetki hatası olursa bu hesaba Google Cloud IAM'de "Firebase Hosting Admin" ve "Firebase Rules Admin" rollerini ekleyin.
