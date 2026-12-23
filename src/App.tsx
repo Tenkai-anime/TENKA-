@@ -11,7 +11,8 @@ const Control = lazy(() => import('./pages/Control.tsx'))
 
 const NAV = [['/', 'Ana Sayfa', 'home'], ['/kesfet', 'Keşfet', 'compass'], ['/animeler', 'Animeler', 'play'], ['/turler', 'Türler', 'grid'], ['/listelerim', 'Listelerim', 'list'], ['/favorilerim', 'Favorilerim', 'heart'], ['/gecmis', 'İzleme Geçmişi', 'clock'], ['/duyurular', 'Duyurular', 'bell'], ['/destek', 'Destek', 'help']]
 export default function App() {
-  const [user, setUser] = useState<User | null>(null)
+  const [session, setUser] = useState<User | null | undefined>(undefined)
+  const user = session ?? null
   const [open, setOpen] = useState(false)
   const nav = useNavigate(), { pathname } = useLocation()
   useEffect(() => watchUser(setUser), [])
@@ -49,7 +50,7 @@ export default function App() {
             <Route path="/gecmis" element={<History />} />
             <Route path="/duyurular" element={<Announcements />} />
             <Route path="/destek" element={<Support />} />
-            <Route path="/control" element={user?.admin || user?.mod ? <Control /> : <h1>Sayfa bulunamadı</h1>} />
+            <Route path="/control" element={session === undefined ? <p className="muted">Yükleniyor…</p> : user?.admin || user?.mod ? <Control /> : <h1>Sayfa bulunamadı</h1>} />
             <Route path="*" element={<h1>Sayfa bulunamadı</h1>} />
           </Routes>
         </Suspense>

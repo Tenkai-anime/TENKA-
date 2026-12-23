@@ -147,3 +147,15 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;f
 .auth{grid-template-columns:1fr}.wall{display:none}.auth form{padding:28px 20px}.idcard{flex-direction:column;align-items:center;text-align:center;margin-inline:0}.stats.four{grid-template-columns:repeat(2,1fr)}
 .timeline{padding-left:16px}.timeline h2::before{left:-23px}.timeline article{flex-wrap:wrap}.grid.big{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 .console{grid-template-columns:minmax(0,1fr)}.console>nav{position:static;flex-direction:row;overflow-x:auto}.console>nav .chip{white-space:nowrap}}
+
+/* Giriş ve kayıt */
+.auth{min-height:78vh}.auth>form,.signed{animation:in .35s}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px;background:#0b0618}.seg button{border:0;background:none;border-radius:10px;padding:11px;font-weight:700}.seg button.on{background:linear-gradient(135deg,#a93bff,#6a12d6);box-shadow:0 0 16px #9b30ff66}
+.auth h1{margin:8px 0 0;font-size:30px}.auth label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.field{display:flex;gap:6px}.field input{flex:1;min-width:0}.field button{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:0 14px;font-size:13px}
+.meter{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.meter i{height:5px;border-radius:9px;background:#ffffff1a}
+.meter[data-level="1"] i:nth-child(-n+1){background:#ff5c7a}.meter[data-level="2"] i:nth-child(-n+2){background:#ffb04a}.meter[data-level="3"] i:nth-child(-n+3){background:#b56bff}.meter[data-level="4"] i{background:#3ddc97}
+.notice{padding:11px 14px;border-radius:12px;border:1px solid var(--neon);background:#6a14d033}
+.link{border:0;background:none;color:var(--soft);align-self:center;padding:6px}
+.wall ul{list-style:none;margin-top:12px;color:#d9d0ee}
+.signed{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:40px;text-align:center}.signed em{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#9b30ff,#3a0e7e);font-size:40px;font-style:normal;font-weight:900;box-shadow:0 0 30px #9b30ff88}

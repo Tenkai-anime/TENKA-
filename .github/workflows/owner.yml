@@ -1,0 +1,19 @@
+name: Owner ata
+on:
+  workflow_dispatch:
+    inputs:
+      uid: { description: 'Kullanıcı kimliği (Profil sayfasında)', required: true }
+permissions: { contents: read }
+jobs:
+  owner:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node scripts/owner.ts
+        env:
+          OWNER_UID: ${{ inputs.uid }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

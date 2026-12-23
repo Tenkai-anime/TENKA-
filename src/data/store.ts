@@ -12,14 +12,24 @@ const auth = () => { if (!app) throw new Error('Firebase henüz bağlanmadı.');
 const db = () => { if (!app) throw new Error('Firebase henüz bağlanmadı.'); return F.getFirestore(app) }
 const rows = (s: F.QuerySnapshot) => s.docs.map(d => ({ ...d.data(), id: d.id }) as Doc)
 
+/** Oturumu ve rolü canlı izler: yetki değişince sayfa yenilemeden yansır. */
 export function watchUser(cb: (u: User | null) => void) {
   if (!app) { cb(null); return () => {} }
-  return A.onAuthStateChanged(auth(), async u => {
+  let stops: (() => void)[] = []
+  const stop = () => { stops.forEach(s => s()); stops = [] }
+  const unsubscribe = A.onAuthStateChanged(auth(), u => {
+    stop()
     if (!u) return cb(null)
-    const has = (c: string) => F.getDoc(F.doc(db(), c, u.uid)).then(d => d.exists()).catch(() => false)
-    const [admin, mod, blocked] = await Promise.all([has('admins'), has('moderators'), has('blocked')])
-    cb({ uid: u.uid, email: u.email!, name: u.displayName || u.email!.split('@')[0], admin, mod, blocked })
+    const state: Record<string, any> = {}
+    const emit = () => {
+      if (Object.keys(state).length < 4) return
+      cb({ uid: u.uid, email: u.email!, name: state.users?.name || u.displayName || u.email!.split('@')[0], admin: !!state.admins, mod: !!state.moderators, blocked: !!state.blocked })
+    }
+    stops = ['users', 'admins', 'moderators', 'blocked'].map(c => F.onSnapshot(F.doc(db(), c, u.uid),
+      d => { state[c] = d.exists() ? d.data() : null; emit() },
+      () => { state[c] = null; emit() }))
   })
+  return () => { stop(); unsubscribe() }
 }
 export async function register(name: string, email: string, pass: string) {
   const c = await A.createUserWithEmailAndPassword(auth(), email, pass)

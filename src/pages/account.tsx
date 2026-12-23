@@ -8,28 +8,41 @@ import type { Collection, Entry, User } from '../types.ts'
 const ERRORS: Record<string, string> = { 'auth/invalid-credential': 'E-posta veya şifre hatalı.', 'auth/email-already-in-use': 'Bu e-posta zaten kayıtlı.', 'auth/weak-password': 'Şifre en az 6 karakter olmalı.', 'auth/too-many-requests': 'Çok fazla deneme. Biraz bekleyin.' }
 const form = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string> }
 
+const strength = (p: string) => [p.length >= 6, p.length >= 10, /\d/.test(p) && /\p{L}/u.test(p), /[^\p{L}\d]/u.test(p)].filter(Boolean).length
+const TITLES = { login: ['Tekrar hoş geldin', 'Kaldığın yerden devam et.'], register: ['Aramıza katıl', 'Favorilerini, listelerini ve izleme geçmişini sakla.'], reset: ['Şifreni sıfırla', 'E-postana bir bağlantı gönderelim.'] }
 export function Login() {
+  const user = useUser()
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login')
-  const [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [show, setShow] = useState(false), [pass, setPass] = useState('')
   const nav = useNavigate(), art = useAsync(showcase, [])
+  const change = (m: typeof mode) => { setMode(m); setMsg(''); setPass('') }
   const submit = async (e: FormEvent<HTMLFormElement>) => {
-    const f = form(e); setBusy(true); setMsg('')
+    const f = form(e); setMsg('')
+    if (mode === 'register' && f.pass !== f.again) return setMsg('Şifreler aynı değil.')
+    setBusy(true)
     try {
-      if (mode === 'reset') { await db.resetPassword(f.email); setMsg('Sıfırlama bağlantısı gönderildi.') }
-      else { mode === 'login' ? await db.login(f.email, f.pass) : await db.register(f.name, f.email, f.pass); nav('/') }
+      if (mode === 'reset') { await db.resetPassword(f.email); setMsg('Sıfırlama bağlantısı gönderildi. Gelen kutunu kontrol et.') }
+      else { mode === 'login' ? await db.login(f.email, f.pass) : await db.register(f.name.trim(), f.email, f.pass); nav('/') }
     } catch (x: any) { setMsg(ERRORS[x.code] ?? x.message) } finally { setBusy(false) }
   }
+  const password = (name: string, label: string, onChange?: (v: string) => void) => <label>{label}
+    <span className="field"><input name={name} type={show ? 'text' : 'password'} required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} onChange={e => onChange?.(e.target.value)} />
+      <button type="button" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Gizle' : 'Göster'}</button></span></label>
   return <div className="auth">
-    <div className="wall" aria-hidden="true">{art.data?.slice(0, 12).map(a => <img key={a.id} src={a.cover} alt="" />)}<div><b>TENKAİ</b>Anime Dünyasının Yeni Nesil Merkezi</div></div>
-    <form onSubmit={submit}>
-      <h1>{{ login: 'Tekrar hoş geldin', register: 'Aramıza katıl', reset: 'Şifre sıfırla' }[mode]}</h1>
+    <div className="wall" aria-hidden="true">{art.data?.slice(0, 12).map(a => <img key={a.id} src={a.cover} alt="" />)}<div><b>TENKAİ</b>Anime Dünyasının Yeni Nesil Merkezi
+      <ul><li>✓ Favoriler ve koleksiyonlar</li><li>✓ Kaldığın yerden devam</li><li>✓ Puan ver, yorum yap</li></ul></div></div>
+    {user ? <div className="signed"><em>{user.name[0]?.toUpperCase()}</em><h1>{user.name}</h1><p className="muted">{user.admin ? '♛ Owner' : user.mod ? 'Moderatör' : 'Üye'} olarak giriş yaptın.</p><Link className="btn" to="/">Ana sayfaya git</Link><Link className="btn ghost" to="/profil">Profilim</Link><button className="chip" onClick={() => db.logout()}>Çıkış yap</button></div>
+    : <form key={mode} onSubmit={submit}>
+      {mode !== 'reset' && <div className="seg">{(['login', 'register'] as const).map(m => <button type="button" key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => change(m)}>{m === 'login' ? 'Giriş Yap' : 'Kayıt Ol'}</button>)}</div>}
+      <h1>{TITLES[mode][0]}</h1><p className="muted">{TITLES[mode][1]}</p>
       {mode === 'register' && <label>Kullanıcı adı<input name="name" required maxLength={40} autoComplete="username" /></label>}
-      <label>E-posta<input name="email" type="email" required autoComplete="email" /></label>
-      {mode !== 'reset' && <label>Şifre<input name="pass" type="password" required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>}
-      <button className="btn" disabled={busy}>{{ login: 'Giriş yap', register: 'Üye ol', reset: 'Bağlantı gönder' }[mode]}</button>
-      {msg && <p role="alert">{msg}</p>}
-      <div className="chips">{(['login', 'register', 'reset'] as const).filter(m => m !== mode).map(m => <button type="button" className="chip" key={m} onClick={() => { setMode(m); setMsg('') }}>{{ login: 'Giriş', register: 'Üye ol', reset: 'Şifremi unuttum' }[m]}</button>)}</div>
-    </form>
+      <label>E-posta<input name="email" type="email" required autoComplete="email" placeholder="ornek@eposta.com" /></label>
+      {mode !== 'reset' && password('pass', 'Şifre', setPass)}
+      {mode === 'register' && <><div className="meter" data-level={strength(pass)} role="img" aria-label={`Şifre gücü ${strength(pass)} / 4`}><i /><i /><i /><i /></div>{password('again', 'Şifre (tekrar)')}</>}
+      <button className="btn" disabled={busy}>{busy ? 'Bekle…' : { login: 'Giriş yap', register: 'Hesap oluştur', reset: 'Bağlantı gönder' }[mode]}</button>
+      {msg && <p className="notice" role="alert">{msg}</p>}
+      <button type="button" className="link" onClick={() => change(mode === 'reset' ? 'login' : 'reset')}>{mode === 'reset' ? '← Girişe dön' : 'Şifremi unuttum'}</button>
+    </form>}
   </div>
 }
 
