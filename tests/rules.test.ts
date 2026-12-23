@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore'
 import { afterAll, beforeAll, describe, it } from 'vitest'
 
 let env: RulesTestEnvironment
@@ -36,6 +36,23 @@ describe('güvenlik kuralları', () => {
     await assertFails(getDoc(doc(as('veli'), 'users/ali/favorites/1')))
   })
   it('engelli üye yazamaz', async () => { await assertFails(setDoc(doc(as('bad'), 'users/bad'), profile('bad'))) })
+  it('puan: kendi adına, 1-10, tek kayıt', async () => {
+    await assertSucceeds(setDoc(doc(as('ali'), 'ratings/1_ali'), { animeId: 1, uid: 'ali', score: 9 }))
+    await assertFails(setDoc(doc(as('ali'), 'ratings/1_ali'), { animeId: 1, uid: 'ali', score: 11 }))
+    await assertFails(setDoc(doc(as('ali'), 'ratings/1_veli'), { animeId: 1, uid: 'veli', score: 5 }))
+    await assertFails(setDoc(doc(as('ali'), 'ratings/x'), { animeId: 1, uid: 'ali', score: 5 }))
+  })
+  it('yorum: başkasının adıyla yazılamaz, silmek sahibine veya görevliye', async () => {
+    const r = { animeId: 1, uid: 'ali', name: 'ali', text: 'güzel', parent: '', at: 1 }
+    await assertSucceeds(setDoc(doc(as('ali'), 'reviews/r1'), r))
+    await assertFails(setDoc(doc(as('ali'), 'reviews/r2'), { ...r, name: 'TENKAİ' }))
+    await assertFails(deleteDoc(doc(as('veli'), 'reviews/r1')))
+    await assertFails(setDoc(doc(as('veli'), 'reviews/r1/likes/ali'), { at: 1 }))
+    await assertFails(setDoc(doc(as('ali'), 'moderators/ali'), {}))
+    await assertSucceeds(setDoc(doc(as('boss'), 'moderators/mod'), {}))
+    await assertFails(setDoc(doc(as('mod'), 'anime/9'), { published: true }))
+    await assertSucceeds(deleteDoc(doc(as('mod'), 'reviews/r1')))
+  })
   it('yönetici yazar ama işlem kaydını değiştiremez', async () => {
     await assertSucceeds(setDoc(doc(as('boss'), 'anime/3'), { published: true }))
     await assertFails(updateDoc(doc(as('boss'), 'logs/a'), { action: 'y' }))

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Grid, State, useAsync, useUser } from '../components/ui.tsx'
+import { Card, Progress, State, useAsync, useUser } from '../components/ui.tsx'
 import * as db from '../data/store.ts'
 import type { Kind } from '../types.ts'
 
@@ -41,7 +41,7 @@ export function Library({ kind, title }: { kind: Kind; title: string }) {
   const user = useUser()
   const q = useAsync(async () => user ? db.library(user.uid, kind) : [], [user?.uid, kind])
   if (!user) return <p>{title} için giriş yapın.</p>
-  return <><h1>{title}</h1><State q={q} empty="Henüz bir şey yok."><Grid items={(q.data ?? []).map(e => ({ id: e.animeId, title: e.episode ? `${e.title} · ${e.episode}. bölüm` : e.title, cover: e.cover }))} /></State></>
+  return <><h1>{title}</h1><State q={q} empty="Henüz bir şey yok."><div className="grid">{q.data?.map(e => <div key={e.animeId}><Card a={{ id: e.animeId, title: e.episode ? `${e.title} · ${e.episode}. bölüm` : e.title, cover: e.cover }} /><Progress e={e} /></div>)}</div></State></>
 }
 export function Announcements() {
   const q = useAsync(() => db.list('announcements'), [])

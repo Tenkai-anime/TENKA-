@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app'
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check'
 import * as A from 'firebase/auth'
 import * as F from 'firebase/firestore'
-import type { Anime, Doc, Entry, Episode, Kind, User } from '../types.ts'
+import type { Anime, Doc, Entry, Episode, Kind, Review, User } from '../types.ts'
 
 const env = import.meta.env
 export const configured = !!env.VITE_FB_PROJECT_ID
@@ -17,8 +17,8 @@ export function watchUser(cb: (u: User | null) => void) {
   return A.onAuthStateChanged(auth(), async u => {
     if (!u) return cb(null)
     const has = (c: string) => F.getDoc(F.doc(db(), c, u.uid)).then(d => d.exists()).catch(() => false)
-    const [admin, blocked] = await Promise.all([has('admins'), has('blocked')])
-    cb({ uid: u.uid, email: u.email!, name: u.displayName || u.email!.split('@')[0], admin, blocked })
+    const [admin, mod, blocked] = await Promise.all([has('admins'), has('moderators'), has('blocked')])
+    cb({ uid: u.uid, email: u.email!, name: u.displayName || u.email!.split('@')[0], admin, mod, blocked })
   })
 }
 export async function register(name: string, email: string, pass: string) {
@@ -72,3 +72,25 @@ async function audited(action: string, apply: (b: F.WriteBatch) => void) {
 export const put = (path: string, data: object, action: string) => audited(action, b => b.set(F.doc(db(), path), data, { merge: true }))
 export const remove = (path: string, action: string) => audited(action, b => b.delete(F.doc(db(), path)))
 export const reportError = (message: string) => { if (app && auth().currentUser) add('errors', { message: message.slice(0, 500), page: location.pathname, at: Date.now() }).catch(() => {}) }
+
+export async function rating(animeId: number, uid?: string) {
+  if (!app) return { average: 0, count: 0, mine: 0 }
+  const q = F.query(F.collection(db(), 'ratings'), F.where('animeId', '==', animeId))
+  const [all, mine] = await Promise.all([F.getAggregateFromServer(q, { average: F.average('score'), count: F.count() }), uid ? F.getDoc(F.doc(db(), 'ratings', `${animeId}_${uid}`)) : undefined])
+  return { average: all.data().average ?? 0, count: all.data().count, mine: (mine?.data()?.score ?? 0) as number }
+}
+export const rate = (animeId: number, uid: string, score: number) => F.setDoc(F.doc(db(), 'ratings', `${animeId}_${uid}`), { animeId, uid, score })
+export async function reviews(animeId: number, uid?: string) {
+  if (!app) return []
+  const found = rows(await F.getDocs(F.query(F.collection(db(), 'reviews'), F.where('animeId', '==', animeId), F.limit(100)))) as unknown as Review[]
+  return Promise.all(found.sort((a, b) => a.at - b.at).map(async r => {
+    const likes = F.collection(db(), 'reviews', r.id, 'likes')
+    const [n, mine] = await Promise.all([F.getCountFromServer(likes), uid ? F.getDoc(F.doc(likes, uid)) : undefined])
+    return { ...r, likes: n.data().count, liked: !!mine?.exists() }
+  }))
+}
+export const addReview = (r: Omit<Review, 'id'>) => add('reviews', r)
+export const deleteReview = (id: string) => F.deleteDoc(F.doc(db(), 'reviews', id))
+export const like = (id: string, uid: string, on: boolean) => on ? F.setDoc(F.doc(db(), 'reviews', id, 'likes', uid), { at: Date.now() }) : F.deleteDoc(F.doc(db(), 'reviews', id, 'likes', uid))
+export const report = (r: Review, uid: string) => F.setDoc(F.doc(db(), 'reports', `${r.id}_${uid}`), { reviewId: r.id, uid, text: r.text, at: Date.now() })
+export const dismiss = (path: string) => F.deleteDoc(F.doc(db(), path))

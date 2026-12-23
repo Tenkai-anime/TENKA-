@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { State, useAsync } from '../components/ui.tsx'
+import { State, useAsync, useUser } from '../components/ui.tsx'
 import * as db from '../data/store.ts'
 import { fetchAnime } from '../lib/anilist.ts'
 import { checkSubtitles, parseSubtitles, shift, toVtt } from '../lib/subtitles.ts'
@@ -75,10 +75,12 @@ function Episodes() {
 }
 
 function Users() {
-  const blocked = useAsync(() => db.list('blocked'), []), { msg, run } = useAction()
+  const blocked = useAsync(() => db.list('blocked'), []), mods = useAsync(() => db.list('moderators'), []), { msg, run } = useAction()
+  const isMod = (id: string) => mods.data?.some(b => b.id === id)
   const is = (id: string) => blocked.data?.some(b => b.id === id)
   return <><p>{msg}</p><Rows name="users" order="createdAt" render={u => <>{u.name} · {u.email}
-    <button className={is(u.id) ? 'chip on' : 'chip'} onClick={() => run(async () => { is(u.id) ? await db.remove(`blocked/${u.id}`, `Engel kaldırıldı: ${u.email}`) : await db.put(`blocked/${u.id}`, { at: Date.now() }, `Engellendi: ${u.email}`); blocked.reload() })}>{is(u.id) ? 'Engeli kaldır' : 'Engelle'}</button></>} /></>
+    <button className={is(u.id) ? 'chip on' : 'chip'} onClick={() => run(async () => { is(u.id) ? await db.remove(`blocked/${u.id}`, `Engel kaldırıldı: ${u.email}`) : await db.put(`blocked/${u.id}`, { at: Date.now() }, `Engellendi: ${u.email}`); blocked.reload() })}>{is(u.id) ? 'Engeli kaldır' : 'Engelle'}</button>
+    <button className={isMod(u.id) ? 'chip on' : 'chip'} onClick={() => run(async () => { isMod(u.id) ? await db.remove(`moderators/${u.id}`, `Moderatörlük alındı: ${u.email}`) : await db.put(`moderators/${u.id}`, { at: Date.now() }, `Moderatör: ${u.email}`); mods.reload() })}>{isMod(u.id) ? 'Moderatörlüğü al' : 'Moderatör yap'}</button></>} /></>
 }
 
 const COMMANDS = ['Güncelleme yap', 'Hataları düzelt', 'Yeni özellik ekle', 'Performansı artır', 'Güvenlik kontrolü yap', 'Sistemi analiz et']
@@ -100,9 +102,13 @@ function Status() {
     <h3>Günlük ücretsiz sınırlar</h3><p>Firestore: 50.000 okuma, 20.000 yazma · Hosting: 360 MB aktarım. Gerçek kullanım <a href="https://console.firebase.google.com" target="_blank" rel="noreferrer">Firebase konsolunda</a> görünür.</p></>
 }
 
+const Reports = () => <Rows name="reports" empty="Bildirilen yorum yok." render={(r, reload) => <>{when(r.at)} · “{r.text}”
+  <button className="chip" onClick={async () => { await db.deleteReview(r.reviewId); await db.dismiss(`reports/${r.id}`); reload() }}>Yorumu sil</button>
+  <button className="chip" onClick={async () => { await db.dismiss(`reports/${r.id}`); reload() }}>Bildirimi kapat</button></>} />
 const TABS: Record<string, () => React.ReactNode> = {
   'Durum': () => <Status />, 'Katalog': () => <Catalog />, 'Bölüm / Video / Altyazı': () => <Episodes />, 'Kullanıcılar': () => <Users />,
   'Komutlar': () => <Commands />,
+  'Moderasyon': () => <Reports />,
   'Başarısız görevler': () => <Rows name="tasks" render={t => <>{t.id} · {t.error} · {t.attempts} deneme · {when(t.at)}</>} />,
   'Hatalar': () => <Rows name="errors" render={e => <>{when(e.at)} · {e.page} · {e.message}</>} />,
   'Destek': () => <Rows name="support" render={s => <>{when(s.at)} · {s.email}: {s.message}</>} />,
@@ -117,6 +123,8 @@ function Announce() {
     <Rows key={v} name="announcements" render={(a, reload) => <>{a.title}<button className="chip" onClick={() => run(async () => { await db.remove(`announcements/${a.id}`, 'Duyuru silindi'); reload() })}>Sil</button></>} /></>
 }
 export default function Control() {
-  const [tab, setTab] = useState('Durum')
-  return <><h1>TENKAİ CONTROL</h1><div className="chips">{Object.keys(TABS).map(t => <button key={t} className={t === tab ? 'chip on' : 'chip'} onClick={() => setTab(t)}>{t}</button>)}</div><div key={tab}>{TABS[tab]()}</div></>
+  const user = useUser()
+  const names = user?.admin ? Object.keys(TABS) : ['Moderasyon', 'Destek']
+  const [tab, setTab] = useState(names[0])
+  return <><h1>{user?.admin ? 'TENKAİ AI — İçerik Stüdyosu' : 'Moderasyon'}</h1><div className="chips tabs">{names.map(t => <button key={t} className={t === tab ? 'chip on' : 'chip'} onClick={() => setTab(t)}>{t}</button>)}</div><div key={tab}>{TABS[tab]()}</div></>
 }

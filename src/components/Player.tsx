@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { safeUrl, youtubeId } from '../lib/logic.ts'
 import type { Episode } from '../types.ts'
 
-type Props = { episode: Episode; start?: number; onProgress: (s: number) => void; onEnded: () => void }
+type Props = { episode: Episode; start?: number; onProgress: (s: number, duration: number) => void; onEnded: () => void }
 export default function Player({ episode, start = 0, onProgress, onEnded }: Props) {
   const sources = episode.sources.filter(s => safeUrl(s.url))
   const [index, setIndex] = useState(0)
@@ -22,8 +22,8 @@ export default function Player({ episode, start = 0, onProgress, onEnded }: Prop
         ? yt ? <iframe title="Video" src={`https://www.youtube-nocookie.com/embed/${yt}?cc_lang_pref=tr&cc_load_policy=1&start=${Math.floor(start)}`} allow="autoplay; fullscreen; encrypted-media" allowFullScreen /> : <p>Geçersiz YouTube bağlantısı.</p>
         : <video ref={video} key={source.url} src={source.url} controls playsInline
             onLoadedMetadata={e => { e.currentTarget.currentTime = resume.current }}
-            onTimeUpdate={e => { const t = e.currentTarget.currentTime; if (Math.abs(t - last.current) >= 30) { last.current = t; onProgress(t) } }}
-            onPause={e => onProgress(e.currentTarget.currentTime)} onEnded={onEnded} onError={() => setFailed(true)}>
+            onTimeUpdate={e => { const t = e.currentTarget.currentTime; if (Math.abs(t - last.current) >= 30) { last.current = t; onProgress(t, e.currentTarget.duration || 0) } }}
+            onPause={e => onProgress(e.currentTarget.currentTime, e.currentTarget.duration || 0)} onEnded={onEnded} onError={() => setFailed(true)}>
             {track && <track kind="subtitles" srcLang="tr" label="Türkçe" src={track} default />}
           </video>}
     </div>

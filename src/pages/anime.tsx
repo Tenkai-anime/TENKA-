@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import Community from '../components/Community.tsx'
 import Player from '../components/Player.tsx'
 import { State, useAsync, useUser } from '../components/ui.tsx'
 import { fetchAnime, GENRE_TR } from '../lib/anilist.ts'
@@ -45,6 +46,7 @@ export function Detail() {
     {!!a.related?.length && <><h2>Sezonlar ve ilgili yapımlar</h2><div className="chips">{a.related.map(r => <Link key={r.id} className="chip" to={`/anime/${r.id}`}>{REL[r.relation]}: {r.title}</Link>)}</div></>}
     <h2>Bölümler</h2>
     <State q={eps} empty="Bu anime için henüz bölüm eklenmedi."><div className="eps">{eps.data?.map(e => <Link key={e.number} to={`/izle/${id}/${e.number}`}>{e.number}. {e.title || 'Bölüm'}{!e.sources.length && <small>kaynak yok</small>}</Link>)}</div></State>
+    <Community animeId={id} />
   </>}</State>
 }
 export function Watch() {
@@ -56,7 +58,7 @@ export function Watch() {
   }, [id, n, user?.uid])
   const [auto, setAuto] = useState(true)
   const d = q.data, ep = d?.eps.find(e => e.number === n), next = d?.eps.find(e => e.number > n)
-  const progress = (position: number) => { if (user && d) saveEntry(user.uid, 'history', { animeId: id, title: d.anime.title, cover: d.anime.cover, episode: n, position, at: Date.now() }).catch(() => {}) }
+  const progress = (position: number, duration: number) => { if (user && d) saveEntry(user.uid, 'history', { animeId: id, title: d.anime.title, cover: d.anime.cover, episode: n, position, duration, at: Date.now() }).catch(() => {}) }
   return <State q={q}>{d && (ep ? <>
     <h1><Link to={`/anime/${id}`}>{d.anime.title}</Link> — {n}. Bölüm</h1>
     <Player key={`${id}-${n}`} episode={ep} start={d.start} onProgress={progress} onEnded={() => auto && next && nav(`/izle/${id}/${next.number}`)} />

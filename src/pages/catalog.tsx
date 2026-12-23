@@ -1,31 +1,47 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Card, Grid, State, useAsync } from '../components/ui.tsx'
+import { Card, Grid, Progress, State, useAsync, useUser } from '../components/ui.tsx'
 import { fetchAnime, GENRES, GENRE_TR } from '../lib/anilist.ts'
-import { catalog } from '../data/store.ts'
+import { catalog, library, list } from '../data/store.ts'
 
+const Head = ({ title, to }: { title: string; to: string }) => <div className="head"><h2>{title}</h2><Link to={to}>Tümünü Gör →</Link></div>
 export function Home() {
+  const user = useUser()
   const trending = useAsync(() => fetchAnime({ sort: 'TRENDING_DESC' }), [])
   const popular = useAsync(() => fetchAnime({ sort: 'POPULARITY_DESC' }), [])
   const own = useAsync(() => catalog(), [])
+  const mine = useAsync(async () => user ? Promise.all([library(user.uid, 'history'), library(user.uid, 'favorites'), library(user.uid, 'watchlist')]) : null, [user?.uid])
+  const news = useAsync(() => list('announcements', 'at', 3), [])
   const slides = (trending.data ?? []).filter(a => a.banner).slice(0, 5)
   const [i, setI] = useState(0)
   useEffect(() => {
     if (slides.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const t = setInterval(() => setI(n => n + 1), 7000); return () => clearInterval(t)
   }, [slides.length, i])
-  const hero = slides[i % Math.max(slides.length, 1)]
+  const at = i % Math.max(slides.length, 1), hero = slides[at]
+  const [history = [], favorites = [], watchlist = []] = mine.data ?? []
+  const last = history[0]
   return <div className="home"><div>
-    {hero && <section className="hero" style={{ backgroundImage: `linear-gradient(90deg,#0b0714 15%,transparent 80%),url(${hero.banner})` }}>
-      <span className="chip on">Trend</span><h1>{hero.title}</h1><p>{hero.description?.slice(0, 160)}…</p>
-      <div className="chips"><Link className="btn" to={`/anime/${hero.id}`}>Detaylar →</Link>
-        <button className="chip" aria-label="Önceki" onClick={() => setI(i + slides.length - 1)}>‹</button><button className="chip" aria-label="Sonraki" onClick={() => setI(i + 1)}>›</button></div>
-    </section>}
-    {!!own.data?.length && <><h2>Yeni Eklenenler</h2><div className="row">{[...own.data].sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0)).slice(0, 24).map(a => <Card key={a.id} a={a} />)}</div></>}
-    <h2>Popüler Animeler</h2><State q={popular}><div className="row">{popular.data?.map(a => <Card key={a.id} a={a} />)}</div></State>
-    <h2>Trend Animeler</h2><State q={trending}><div className="row">{trending.data?.map(a => <Card key={a.id} a={a} />)}</div></State>
+    {hero ? <section className="hero" key={hero.id} style={{ backgroundImage: `linear-gradient(90deg,#0a0614 12%,#0a061499 45%,transparent 80%),url(${hero.banner})` }}>
+      <span className="tag">★ Öne Çıkan Anime</span><h1>{hero.title}</h1><p>{(hero.description?.length ?? 0) > 150 ? `${hero.description!.slice(0, 150)}…` : hero.description}</p>
+      <div className="meta">{!!hero.score && <span>★ {hero.score.toFixed(1)}</span>}{!!hero.year && <span>{hero.year}</span>}{!!hero.episodes && <span>{hero.episodes} bölüm</span>}</div>
+      <div className="chips"><Link className="btn" to={`/anime/${hero.id}`}>▶ İncele</Link><Link className="btn ghost" to="/kesfet">Keşfet →</Link></div>
+      <div className="pager">{at + 1} / {slides.length}<button className="round" aria-label="Önceki" onClick={() => setI(at + slides.length - 1)}>‹</button><button className="round" aria-label="Sonraki" onClick={() => setI(at + 1)}>›</button></div>
+    </section> : <div className="hero" />}
+    {!!own.data?.length && <section className="shelf"><Head title="Yeni Eklenenler" to="/animeler" /><div className="row">{[...own.data].sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0)).slice(0, 24).map(a => <Card key={a.id} a={a} />)}</div></section>}
+    <section className="shelf"><Head title="Trendler" to="/kesfet" /><State q={trending}><div className="row ranked">{trending.data?.slice(0, 10).map(a => <Card key={a.id} a={a} />)}</div></State></section>
+    <section className="shelf"><Head title="Popüler Animeler" to="/animeler" /><State q={popular}><div className="row">{popular.data?.map(a => <Card key={a.id} a={a} />)}</div></State></section>
+    <section className="cta"><div><b>TENKA<i>İ</i></b><span>Hayal Et. Keşfet. İzle.</span></div><Link className="btn" to="/kesfet">Hemen Keşfet →</Link></section>
   </div>
-  <aside className="rank"><h3>⚡ Şu Anda Trend</h3>{trending.data?.slice(0, 5).map((a, n) => <Link key={a.id} to={`/anime/${a.id}`}><b>{n + 1}</b><img src={a.cover || undefined} alt="" /><span>{a.title}<small>★ {a.score}</small></span></Link>)}</aside></div>
+  <aside className="rail">
+    <section className="panel">{user ? <>
+      <div className="who"><em>{user.name[0]?.toUpperCase()}</em><b>{user.name}<small>{user.admin ? '♛ Owner' : user.mod ? 'Moderatör' : 'Üye'}</small></b></div>
+      <div className="nums"><span><b>{favorites.length}</b>Favori</span><span><b>{watchlist.length}</b>Listem</span><span><b>{history.length}</b>İzlenen</span></div>
+      <Link className="btn ghost wide" to="/profil">Profilimi Düzenle</Link></> : <><h3>TENKAİ'ye katıl</h3><p className="muted">Favorilerini ve kaldığın yeri kaydet.</p><Link className="btn wide" to="/giris">Giriş / Üye ol</Link></>}</section>
+    {last && <section className="panel"><h3>Devam Eden İzlemen</h3><div className="resume"><img src={last.cover || undefined} alt="" /><span>{last.title}<small>{last.episode}. bölüm</small></span></div><Progress e={last} /><Link className="btn wide" to={`/izle/${last.animeId}/${last.episode}`}>▶ Devam Et</Link></section>}
+    {!!news.data?.length && <section className="panel"><h3>Duyurular</h3>{news.data.map(n => <Link key={n.id} to="/duyurular" className="news">{n.title}<small>{new Date(n.at).toLocaleDateString('tr-TR')}</small></Link>)}</section>}
+    <section className="panel"><h3>Destek Merkezi</h3><p className="muted">Soruların mı var? Buradayız.</p><Link className="btn ghost wide" to="/destek">Destek Al →</Link></section>
+  </aside></div>
 }
 
 const SEASONS = { WINTER: 'Kış', SPRING: 'İlkbahar', SUMMER: 'Yaz', FALL: 'Sonbahar' }
