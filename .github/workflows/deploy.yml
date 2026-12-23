@@ -38,9 +38,13 @@ jobs:
           VITE_FB_APP_ID: ${{ vars.VITE_FB_APP_ID }}
       - run: npm run build
         env: { VITE_APPCHECK_KEY: '${{ vars.VITE_APPCHECK_KEY }}' }
-      - name: Firebase'e yayınla
+      - name: Güvenlik kuralları
         if: ${{ !inputs.dry_run }}
-        run: npx firebase deploy --only hosting,firestore:rules --project "$VITE_FB_PROJECT_ID" --non-interactive
+        run: node scripts/rules.ts
+        env: { FIREBASE_SERVICE_ACCOUNT: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }
+      - name: Siteyi yayınla
+        if: ${{ !inputs.dry_run }}
+        run: npx firebase deploy --only hosting --project "$VITE_FB_PROJECT_ID" --non-interactive
       - name: Sürümü kaydet
         if: ${{ !inputs.dry_run }}
         run: node scripts/release.ts
