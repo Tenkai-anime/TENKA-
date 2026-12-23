@@ -53,6 +53,20 @@ describe('güvenlik kuralları', () => {
     await assertFails(setDoc(doc(as('mod'), 'anime/9'), { published: true }))
     await assertSucceeds(deleteDoc(doc(as('mod'), 'reviews/r1')))
   })
+  it('destek: üye kendi talebini görür, yanıtı yalnızca görevli yazar', async () => {
+    const m = { uid: 'ali', email: 'ali@x.com', category: 'Video', message: 'açılmıyor', status: 'açık', at: 1 }
+    await assertSucceeds(setDoc(doc(as('ali'), 'support/s1'), m))
+    await assertSucceeds(getDocs(query(collection(as('ali'), 'support'), where('uid', '==', 'ali'))))
+    await assertFails(getDoc(doc(as('veli'), 'support/s1')))
+    await assertFails(updateDoc(doc(as('ali'), 'support/s1'), { reply: 'sahte' }))
+    await assertSucceeds(updateDoc(doc(as('boss'), 'support/s1'), { reply: 'bakıyoruz', status: 'yanıtlandı' }))
+  })
+  it('profil ve koleksiyon yalnızca sahibine; görsel yalnızca AniList', async () => {
+    await assertSucceeds(setDoc(doc(as('ali'), 'users/ali'), { ...profile('ali'), bio: 'merhaba', avatar: 'https://s4.anilist.co/a.jpg' }))
+    await assertFails(setDoc(doc(as('ali'), 'users/ali'), { ...profile('ali'), avatar: 'https://evil.com/a.jpg' }))
+    await assertSucceeds(setDoc(doc(as('ali'), 'users/ali/collections/c1'), { name: 'Favori dövüşler', items: [], at: 1 }))
+    await assertFails(getDoc(doc(as('veli'), 'users/ali/collections/c1')))
+  })
   it('yönetici yazar ama işlem kaydını değiştiremez', async () => {
     await assertSucceeds(setDoc(doc(as('boss'), 'anime/3'), { published: true }))
     await assertFails(updateDoc(doc(as('boss'), 'logs/a'), { action: 'y' }))

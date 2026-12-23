@@ -8,6 +8,9 @@ service cloud.firestore {
 
     function isStaff() { return isAdmin() || (signedIn() && exists(/databases/$(db)/documents/moderators/$(request.auth.uid))); }
 
+    // Profil görselleri yalnızca AniList'ten seçilebilir.
+    function picture(u) { return u == '' || u.matches('https://s[0-9]\\.anilist\\.co/.*'); }
+
     // Yönetici kaydı yalnızca Firebase konsolundan eklenir.
     match /admins/{uid} { allow get: if owner(uid); allow write: if false; }
     match /blocked/{uid} { allow get: if owner(uid) || isAdmin(); allow list, write: if isAdmin(); }
@@ -42,9 +45,18 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if owner(uid) || isAdmin();
       allow create, update: if owner(uid) && active()
-        && request.resource.data.keys().hasOnly(['name','email','createdAt'])
+        && request.resource.data.keys().hasOnly(['name','email','createdAt','bio','avatar','banner'])
+        && request.resource.data.get('bio', '').size() <= 200
+        && picture(request.resource.data.get('avatar', '')) && picture(request.resource.data.get('banner', ''))
         && request.resource.data.name is string && request.resource.data.name.size() <= 40
         && request.resource.data.email == request.auth.token.email;
+      match /collections/{c} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid) && active()
+          && request.resource.data.keys().hasOnly(['name','items','at'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+          && request.resource.data.items is list && request.resource.data.items.size() <= 100;
+      }
       match /{kind}/{item} {
         allow read, delete: if owner(uid) && kind in ['favorites','watchlist','history'];
         allow create, update: if owner(uid) && active() && kind in ['favorites','watchlist','history']
@@ -64,10 +76,13 @@ service cloud.firestore {
     match /announcements/{id} { allow read: if true; allow write: if isAdmin(); }
 
     match /support/{id} {
-      allow create: if active() && request.resource.data.keys().hasOnly(['uid','email','message','at'])
-        && request.resource.data.uid == request.auth.uid
+      allow create: if active() && request.resource.data.keys().hasOnly(['uid','email','category','message','status','at'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'açık'
+        && request.resource.data.category in ['Hesap','Video','Altyazı','Öneri','Diğer']
         && request.resource.data.message is string && request.resource.data.message.size() <= 1000;
-      allow read, delete: if isStaff();
+      allow read: if isStaff() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reply']);
+      allow delete: if isStaff();
     }
     match /errors/{id} {
       allow create: if signedIn() && request.resource.data.keys().hasOnly(['message','page','at'])

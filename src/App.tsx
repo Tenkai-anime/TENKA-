@@ -5,7 +5,7 @@ import { UserContext } from './components/ui.tsx'
 import { watchUser } from './data/store.ts'
 import { Home, Browse, Genres } from './pages/catalog.tsx'
 import { Detail, Watch } from './pages/anime.tsx'
-import { Login, Profile, Library, Announcements, Support } from './pages/account.tsx'
+import { Login, Profile, Lists, Favorites, History, Announcements, Support } from './pages/account.tsx'
 import type { User } from './types.ts'
 const Control = lazy(() => import('./pages/Control.tsx'))
 
@@ -44,9 +44,9 @@ export default function App() {
             <Route path="/izle/:id/:ep" element={<Watch />} />
             <Route path="/giris" element={<Login />} />
             <Route path="/profil" element={<Profile />} />
-            <Route path="/listelerim" element={<Library kind="watchlist" title="Listelerim" />} />
-            <Route path="/favorilerim" element={<Library kind="favorites" title="Favorilerim" />} />
-            <Route path="/gecmis" element={<Library kind="history" title="İzleme Geçmişi" />} />
+            <Route path="/listelerim" element={<Lists />} />
+            <Route path="/favorilerim" element={<Favorites />} />
+            <Route path="/gecmis" element={<History />} />
             <Route path="/duyurular" element={<Announcements />} />
             <Route path="/destek" element={<Support />} />
             <Route path="/control" element={user?.admin || user?.mod ? <Control /> : <h1>Sayfa bulunamadı</h1>} />

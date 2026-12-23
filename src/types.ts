@@ -6,3 +6,6 @@ export type User = { uid: string; email: string; name: string; admin: boolean; m
 export type Doc = { id: string; [k: string]: any }
 export type Review = { id: string; animeId: number; uid: string; name: string; text: string; parent: string; at: number }
 export type Kind = 'favorites' | 'watchlist' | 'history'
+export type Profile = { name?: string; bio?: string; avatar?: string; banner?: string; createdAt?: number }
+export type Collection = { id: string; name: string; items: { id: number; title: string; cover: string }[]; at: number }
+export type Ticket = { id: string; uid: string; email: string; category: string; message: string; status?: string; reply?: string; at: number }

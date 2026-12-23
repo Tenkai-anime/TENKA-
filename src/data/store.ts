@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app'
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check'
 import * as A from 'firebase/auth'
 import * as F from 'firebase/firestore'
-import type { Anime, Doc, Entry, Episode, Kind, Review, User } from '../types.ts'
+import type { Anime, Doc, Entry, Episode, Kind, Review, User, Profile, Collection, Ticket } from '../types.ts'
 
 const env = import.meta.env
 export const configured = !!env.VITE_FB_PROJECT_ID
@@ -30,13 +30,20 @@ export async function register(name: string, email: string, pass: string) {
 export const login = (e: string, p: string) => A.signInWithEmailAndPassword(auth(), e, p)
 export const logout = () => A.signOut(auth())
 export const resetPassword = (e: string) => A.sendPasswordResetEmail(auth(), e)
-export async function rename(name: string) {
+export const getProfile = async (uid: string) => ((await F.getDoc(F.doc(db(), 'users', uid))).data() ?? {}) as Profile
+export async function saveProfile(data: Profile) {
   const u = auth().currentUser!
-  await A.updateProfile(u, { displayName: name })
-  const ref = F.doc(db(), 'users', u.uid), old = await F.getDoc(ref)
-  await F.setDoc(ref, { name, email: u.email, createdAt: old.data()?.createdAt ?? Date.now() })
+  if (data.name) await A.updateProfile(u, { displayName: data.name })
+  await F.setDoc(F.doc(db(), 'users', u.uid), { ...data, email: u.email }, { merge: true })
 }
+export const verified = () => !!auth().currentUser?.emailVerified
+export const sendVerification = () => A.sendEmailVerification(auth().currentUser!)
 
+export const collections = async (uid: string) => (rows(await F.getDocs(F.collection(db(), 'users', uid, 'collections'))) as unknown as Collection[]).sort((a, b) => a.at - b.at)
+export const saveCollection = (uid: string, c: Collection) => F.setDoc(F.doc(db(), 'users', uid, 'collections', c.id), { name: c.name, items: c.items, at: c.at })
+export const deleteCollection = (uid: string, id: string) => F.deleteDoc(F.doc(db(), 'users', uid, 'collections', id))
+
+export const tickets = async (uid: string) => (rows(await F.getDocs(F.query(F.collection(db(), 'support'), F.where('uid', '==', uid), F.limit(50)))) as unknown as Ticket[]).sort((a, b) => b.at - a.at)
 export async function library(uid: string, kind: Kind): Promise<Entry[]> {
   return (await F.getDocs(F.query(F.collection(db(), 'users', uid, kind), F.orderBy('at', 'desc'), F.limit(60)))).docs.map(d => d.data() as Entry)
 }

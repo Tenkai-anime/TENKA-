@@ -33,3 +33,9 @@ export function Progress({ e }: { e: { position?: number; duration?: number } })
   const pct = Math.min(100, Math.round(e.position / e.duration * 100))
   return <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /><span>%{pct}</span></div>
 }
+
+export const Hero = ({ title, text, image, children }: { title: string; text?: string; image?: string; children?: ReactNode }) =>
+  <section className="phead" style={image ? { backgroundImage: `linear-gradient(90deg,#0b0618 25%,#0b061888 60%,#0b061833),url(${image})` } : undefined}><h1>{title}</h1>{text && <p>{text}</p>}{children}</section>
+export const Empty = ({ title, to = '/kesfet', action = 'Anime keşfet' }: { title: string; to?: string; action?: string }) =>
+  <div className="blank"><b>⛩</b><p>{title}</p><Link className="btn" to={to}>{action} →</Link></div>
+export const SignIn = ({ title }: { title: string }) => <Empty title={`${title} için giriş yapmalısın.`} to="/giris" action="Giriş yap" />

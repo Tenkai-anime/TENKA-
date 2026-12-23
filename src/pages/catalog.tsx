@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Card, Grid, Progress, State, useAsync, useUser } from '../components/ui.tsx'
+import { Card, Grid, Hero, Progress, State, useAsync, useUser } from '../components/ui.tsx'
 import { fetchAnime, GENRES, GENRE_TR } from '../lib/anilist.ts'
-import { catalog, library, list } from '../data/store.ts'
+import GenreCards from '../components/GenreCards.tsx'
+import { catalog, library, list, removeEntry, saveEntry } from '../data/store.ts'
 
 const Head = ({ title, to }: { title: string; to: string }) => <div className="head"><h2>{title}</h2><Link to={to}>Tümünü Gör →</Link></div>
 export function Home() {
@@ -29,7 +30,9 @@ export function Home() {
       <div className="pager">{at + 1} / {slides.length}<button className="round" aria-label="Önceki" onClick={() => setI(at + slides.length - 1)}>‹</button><button className="round" aria-label="Sonraki" onClick={() => setI(at + 1)}>›</button></div>
     </section> : <div className="hero" />}
     {!!own.data?.length && <section className="shelf"><Head title="Yeni Eklenenler" to="/animeler" /><div className="row">{[...own.data].sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0)).slice(0, 24).map(a => <Card key={a.id} a={a} />)}</div></section>}
-    <section className="shelf"><Head title="Trendler" to="/kesfet" /><State q={trending}><div className="row ranked">{trending.data?.slice(0, 10).map(a => <Card key={a.id} a={a} />)}</div></State></section>
+    <section className="shelf"><Head title="Kategoriler" to="/turler" /><GenreCards limit={8} /></section>
+    <section className="shelf"><Head title="Trendler" to="/kesfet" /><State q={trending}><div className="row ranked">{trending.data?.slice(0, 10).map(a => { const fav = favorites.some(f => f.animeId === a.id); return <div className="slot" key={a.id}><Card a={a} />
+      {user && <button className={fav ? 'heart on' : 'heart'} aria-label={fav ? 'Favorilerden çıkar' : 'Favorilere ekle'} aria-pressed={fav} onClick={() => (fav ? removeEntry(user.uid, 'favorites', a.id) : saveEntry(user.uid, 'favorites', { animeId: a.id, title: a.title, cover: a.cover, at: Date.now() })).then(mine.reload)}>♥</button>}</div> })}</div></State></section>
     <section className="shelf"><Head title="Popüler Animeler" to="/animeler" /><State q={popular}><div className="row">{popular.data?.map(a => <Card key={a.id} a={a} />)}</div></State></section>
     <section className="cta"><div><b>TENKA<i>İ</i></b><span>Hayal Et. Keşfet. İzle.</span></div><Link className="btn" to="/kesfet">Hemen Keşfet →</Link></section>
   </div>
@@ -45,20 +48,32 @@ export function Home() {
 }
 
 const SEASONS = { WINTER: 'Kış', SPRING: 'İlkbahar', SUMMER: 'Yaz', FALL: 'Sonbahar' }
+const SORTS = { TRENDING_DESC: 'Trend', POPULARITY_DESC: 'Popüler', SCORE_DESC: 'En yüksek puan', START_DATE_DESC: 'En yeni' }
 export function Browse({ fixedSort }: { fixedSort?: string }) {
   const [p, setP] = useSearchParams()
-  const q = { search: p.get('q') || undefined, genre: p.get('tur') || undefined, season: p.get('sezon') || undefined, year: Number(p.get('yil')) || undefined, page: Number(p.get('s')) || 1, sort: fixedSort }
+  const q = { search: p.get('q') || undefined, genre: p.get('tur') || undefined, season: p.get('sezon') || undefined, year: Number(p.get('yil')) || undefined, page: Number(p.get('s')) || 1, sort: p.get('sira') || fixedSort }
   const r = useAsync(() => fetchAnime(q), [p.toString(), fixedSort])
   const set = (k: string, v: string) => { const n = new URLSearchParams(p); v ? n.set(k, v) : n.delete(k); if (k !== 's') n.delete('s'); setP(n) }
   const now = new Date().getFullYear()
-  return <><h1>{q.search ? `"${q.search}" sonuçları` : fixedSort ? 'Animeler' : 'Keşfet'}</h1>
-    <div className="chips">
-      <select aria-label="Tür" value={q.genre ?? ''} onChange={e => set('tur', e.target.value)}><option value="">Tüm türler</option>{GENRES.map(g => <option key={g} value={g}>{GENRE_TR[g]}</option>)}</select>
-      <select aria-label="Sezon" value={q.season ?? ''} onChange={e => set('sezon', e.target.value)}><option value="">Tüm sezonlar</option>{Object.entries(SEASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-      <select aria-label="Yıl" value={q.year ?? ''} onChange={e => set('yil', e.target.value)}><option value="">Tüm yıllar</option>{Array.from({ length: 30 }, (_, i) => now + 1 - i).map(y => <option key={y}>{y}</option>)}</select>
-    </div>
+  const spot = !fixedSort && !p.toString() ? r.data?.find(a => a.banner) : undefined
+  const filters = <>
+    <select aria-label="Sezon" value={q.season ?? ''} onChange={e => set('sezon', e.target.value)}><option value="">Tüm sezonlar</option>{Object.entries(SEASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+    <select aria-label="Yıl" value={q.year ?? ''} onChange={e => set('yil', e.target.value)}><option value="">Tüm yıllar</option>{Array.from({ length: 30 }, (_, i) => now + 1 - i).map(y => <option key={y}>{y}</option>)}</select>
+    {p.toString() && <button className="chip" onClick={() => setP({})}>✕ Temizle</button>}
+  </>
+  return <>
+    {fixedSort
+      ? <Hero title="Animeler" text="Tüm yapımları popülerliğe, puana veya yeniliğe göre sırala." />
+      : <Hero title={q.search ? `"${q.search}" sonuçları` : 'Keşfet'} text="Sıradaki favorini bul." image={spot?.banner}>
+          <form className="bigsearch" onSubmit={e => { e.preventDefault(); set('q', String(new FormData(e.currentTarget).get('q')).trim()) }}><input key={q.search} name="q" defaultValue={q.search} placeholder="Anime adı yaz…" aria-label="Keşfette ara" /><button className="btn">Ara</button></form>
+          {spot && <Link className="chip" to={`/anime/${spot.id}`}>Vitrinde: {spot.title} →</Link>}
+        </Hero>}
+    {fixedSort
+      ? <div className="chips segment">{Object.entries(SORTS).map(([k, v]) => <button key={k} className={(q.sort ?? '') === k ? 'chip on' : 'chip'} onClick={() => set('sira', k)}>{v}</button>)}{filters}</div>
+      : <div className="filterbar"><div className="scroller">{['', ...GENRES].map(g => <button key={g} className={(q.genre ?? '') === g ? 'chip on' : 'chip'} onClick={() => set('tur', g)}>{g ? GENRE_TR[g] : 'Tümü'}</button>)}</div>
+          <div className="chips"><select aria-label="Sıralama" value={q.sort ?? 'TRENDING_DESC'} onChange={e => set('sira', e.target.value)}>{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>{filters}</div></div>}
     <State q={r} empty="Sonuç bulunamadı."><Grid items={r.data ?? []} /></State>
     <div className="chips">{q.page > 1 && <button className="chip" onClick={() => set('s', String(q.page - 1))}>← Önceki</button>}{r.data?.length === 24 && <button className="chip" onClick={() => set('s', String(q.page + 1))}>Sonraki →</button>}</div>
   </>
 }
-export const Genres = () => <><h1>Türler</h1><div className="genres">{GENRES.map(g => <Link key={g} to={`/kesfet?tur=${g}`}>{GENRE_TR[g]}</Link>)}</div></>
+export const Genres = () => <><Hero title="Türler" text="Ruh haline göre bir kategori seç." /><GenreCards /></>
