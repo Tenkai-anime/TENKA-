@@ -23,4 +23,4 @@ React + TypeScript + Firebase (Spark) + GitHub Actions. Ücretli servis gerektir
 - Geri alma: **Yayınla** iş akışını eski sürümün kimliğiyle çalıştırın (Sürümler sekmesinde görünür).
 
 ## Geliştirme
-`npm ci`, `.env.example` dosyasını `.env.local` olarak kopyalayın, `npm run dev`. Testler: `npm test`, `npm run test:rules` (Java 21 gerekir).
+`npm ci`, `.env.example` dosyasını `.env.local` olarak kopyalayın, `npm run dev`. Testler: `npm test`, `npm run test:rules` (Java 25 gerekir).
