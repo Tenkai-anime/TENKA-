@@ -31,7 +31,7 @@ export function Profile() {
   const user = useUser(), nav = useNavigate(), [msg, setMsg] = useState('')
   if (!user) return <p>Profil için giriş yapın.</p>
   return <form className="box" onSubmit={async e => { const f = form(e); try { await db.rename(f.name); setMsg('Kaydedildi.') } catch { setMsg('Kaydedilemedi.') } }}>
-    <h1>Profil</h1><p className="muted">{user.email}</p>
+    <h1>Profil</h1><p className="muted">{user.email}</p><p className="muted">Kullanıcı kimliği (UID): <code style={{ userSelect: 'all' }}>{user.uid}</code></p>
     <label>Kullanıcı adı<input name="name" defaultValue={user.name} required maxLength={40} /></label>
     <button className="btn">Kaydet</button>{msg && <p>{msg}</p>}
     <button type="button" className="chip" onClick={() => db.logout().then(() => nav('/'))}>Çıkış yap</button>

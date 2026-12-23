@@ -19,7 +19,7 @@ export default function App() {
   return <UserContext.Provider value={user}>
     <aside className={open ? 'open' : ''}>
       <Link to="/" className="logo"><b>⛩ TENKA<i>İ</i></b><small>Anime Dünyasının Yeni Nesil Merkezi</small></Link>
-      <nav>{NAV.map(([to, label]) => <NavLink key={to} to={to} end>{label}</NavLink>)}</nav>
+      <nav>{NAV.map(([to, label]) => <NavLink key={to} to={to} end>{label}</NavLink>)}{user?.admin && <NavLink to="/control">🔒 TENKAİ CONTROL</NavLink>}</nav>
     </aside>
     <div className="page">
       <header>

@@ -47,7 +47,7 @@ service cloud.firestore {
     }
     match /commands/{id} { allow read, create, update: if isAdmin(); }
     match /logs/{id} { allow read, create: if isAdmin(); allow update, delete: if false; }
-    match /suggestions/{id} { allow read, write: if isAdmin(); }
+    match /removed/{id} { allow read, write: if isAdmin(); }
     match /tasks/{id} { allow read, write: if isAdmin(); }
     // runs ve releases yalnızca sunucu betikleri (Admin SDK) tarafından yazılır.
     match /runs/{id} { allow read: if isAdmin(); }

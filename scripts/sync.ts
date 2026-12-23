@@ -2,12 +2,13 @@
 import { initializeApp, cert } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { fetchAnime } from '../src/lib/anilist.ts'
+import type { Anime } from '../src/types.ts'
 import { airedCount, missingEpisodes, retry, safeUrl, youtubeId } from '../src/lib/logic.ts'
 
 if (!process.env.FIREBASE_SERVICE_ACCOUNT) throw new Error('FIREBASE_SERVICE_ACCOUNT tanımlı değil')
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) })
 const db = getFirestore()
-const stats = { at: Date.now(), ok: true, updated: 0, newEpisodes: 0, suggested: 0, brokenLinks: 0, reads: 0, writes: 0 }
+const stats = { at: Date.now(), ok: true, updated: 0, newEpisodes: 0, added: 0, brokenLinks: 0, reads: 0, writes: 0 }
 const pause = () => new Promise(r => setTimeout(r, 2500)) // AniList istek sınırına saygı
 
 async function task(id: string, fn: () => Promise<void>) {
@@ -25,14 +26,22 @@ async function alive(url: string) {
   return res.ok
 }
 
-const catalog = (await db.collection('anime').limit(500).get()).docs; stats.reads += catalog.length
-const known = new Set(catalog.map(d => Number(d.id)))
-const suggest = async (id: number, title: string, reason: string) => {
-  if (known.has(id)) return
-  const ref = db.doc(`suggestions/${id}`); stats.reads++
-  if ((await ref.get()).exists) return
-  await ref.set({ title, reason, at: Date.now() }); stats.writes++; stats.suggested++
+// Yeni animeleri ekler (yalnızca bilgi; video eklemez). AniList toplu kopyalamayı yasakladığı için sınırlıdır.
+const MAX_TOTAL = 200, MAX_PER_RUN = 20
+const ids = async (name: string) => (await db.collection(name).select().get()).docs.map(d => Number(d.id))
+const known = new Set(await ids('anime')), removed = new Set(await ids('removed')); stats.reads += known.size + removed.size
+const sequels = new Set<number>()
+async function addAll(list: Anime[]) {
+  for (const a of list) {
+    if (known.size >= MAX_TOTAL || stats.added >= MAX_PER_RUN) return
+    if (known.has(a.id) || removed.has(a.id) || a.status === 'NOT_YET_RELEASED') continue
+    await db.doc(`anime/${a.id}`).create({ ...a, published: true, addedAt: Date.now() })
+    known.add(a.id); stats.writes++; stats.added++
+  }
 }
+await task('yeni-animeler', async () => addAll(await fetchAnime({ sort: 'TRENDING_DESC' })))
+
+const catalog = (await db.collection('anime').limit(MAX_TOTAL).get()).docs; stats.reads += catalog.length
 
 for (let i = 0; i < catalog.length; i += 50) {
   const group = catalog.slice(i, i + 50)
@@ -41,7 +50,7 @@ for (let i = 0; i < catalog.length; i += 50) {
     for (const doc of group) {
       const old = doc.data(), a = fresh.find(x => x.id === Number(doc.id))
       if (!a) continue
-      for (const r of a.related ?? []) if (r.relation === 'SEQUEL') await suggest(r.id, r.title, `${old.title} devam sezonu`)
+      for (const r of a.related ?? []) if (r.relation === 'SEQUEL' && !known.has(r.id)) sequels.add(r.id)
       if (!old.locked) {
         const changed = Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== '' && JSON.stringify(old[k]) !== JSON.stringify(v)))
         if (Object.keys(changed).length) { await doc.ref.set(changed, { merge: true }); stats.writes++; stats.updated++ }
@@ -58,9 +67,7 @@ for (let i = 0; i < catalog.length; i += 50) {
   })
 }
 
-await task('yeni-animeler', async () => {
-  for (const a of (await fetchAnime({ sort: 'TRENDING_DESC' })).filter(a => a.status === 'RELEASING').slice(0, 10)) await suggest(a.id, a.title, 'Şu an yayında ve trend')
-})
+await task('devam-sezonlari', async () => { if (sequels.size) await addAll(await fetchAnime({ ids: [...sequels].slice(0, 50) })) })
 
 await task('video-baglantilari', async () => {
   // Her çalışmada en fazla 30 bölüm, sırayla.

@@ -29,7 +29,7 @@ function Catalog() {
       <button className={a.published ? 'chip on' : 'chip'} onClick={() => save({ ...a, published: !a.published })}>{a.published ? 'Yayında' : 'Taslak'}</button>
       <button className={a.locked ? 'chip on' : 'chip'} onClick={() => save({ ...a, locked: !a.locked })}>{a.locked ? 'AI güncellemesi kapalı' : 'AI günceller'}</button>
       <button className="chip" onClick={() => { const d = prompt('Açıklama', a.description); if (d !== null) save({ ...a, description: d, locked: true }) }}>Açıklama</button>
-      <button className="chip" onClick={() => confirm(`${a.title} silinsin mi?`) && run(async () => { for (const e of await db.episodes(a.id, true)) await db.remove(`anime/${a.id}/episodes/${e.number}`, 'Bölüm silindi'); await db.remove(`anime/${a.id}`, `Silindi: ${a.title}`); q.reload() })}>Sil</button>
+      <button className="chip" onClick={() => confirm(`${a.title} silinsin mi?`) && run(async () => { for (const e of await db.episodes(a.id, true)) await db.remove(`anime/${a.id}/episodes/${e.number}`, 'Bölüm silindi'); await db.remove(`anime/${a.id}`, `Silindi: ${a.title}`); await db.put(`removed/${a.id}`, { at: Date.now() }, 'AI bu animeyi yeniden eklemeyecek'); q.reload() })}>Sil</button>
     </li>)}</ul></State>
   </>
 }
@@ -81,12 +81,6 @@ function Users() {
     <button className={is(u.id) ? 'chip on' : 'chip'} onClick={() => run(async () => { is(u.id) ? await db.remove(`blocked/${u.id}`, `Engel kaldırıldı: ${u.email}`) : await db.put(`blocked/${u.id}`, { at: Date.now() }, `Engellendi: ${u.email}`); blocked.reload() })}>{is(u.id) ? 'Engeli kaldır' : 'Engelle'}</button></>} /></>
 }
 
-function Suggestions() {
-  const { msg, run } = useAction()
-  return <><p>AI'nin bulduğu yeni anime ve sezonlar. {msg}</p><Rows name="suggestions" empty="Bekleyen öneri yok." render={(s, reload) => <>{s.title} — {s.reason}
-    <button className="chip" onClick={() => run(async () => { const [a] = await fetchAnime({ ids: [Number(s.id)] }); if (!a) throw new Error('Bulunamadı'); await db.put(`anime/${a.id}`, { ...a, published: false, addedAt: Date.now() }, `Öneri onaylandı: ${a.title}`); await db.remove(`suggestions/${s.id}`, 'Öneri kapatıldı'); reload() }, 'Taslak olarak eklendi.')}>Kataloğa ekle</button></>} /></>
-}
-
 const COMMANDS = ['Güncelleme yap', 'Hataları düzelt', 'Yeni özellik ekle', 'Performansı artır', 'Güvenlik kontrolü yap', 'Sistemi analiz et']
 function Commands() {
   const q = useAsync(() => db.list('commands'), []), { msg, run } = useAction()
@@ -102,12 +96,12 @@ function Status() {
   const q = useAsync(async () => Promise.all(['users', 'anime', 'support', 'errors', 'tasks'].map(async n => [n, await db.count(n)] as const)), [])
   const names: Record<string, string> = { users: 'Kullanıcı', anime: 'Anime', support: 'Destek mesajı', errors: 'Sistem hatası', tasks: 'Başarısız görev' }
   return <><State q={q}><div className="stats">{q.data?.map(([n, c]) => <div key={n}><b>{c}</b>{names[n]}</div>)}</div></State>
-    <h3>Son AI çalışmaları</h3><Rows name="runs" empty="Tarama henüz çalışmadı." render={r => <>{when(r.at)} · {r.ok ? 'başarılı' : 'hatalı'} · {r.updated} güncellendi, {r.newEpisodes} yeni bölüm, {r.suggested} öneri · ≈{r.reads} okuma / {r.writes} yazma</>} />
+    <h3>Son AI çalışmaları</h3><Rows name="runs" empty="Tarama henüz çalışmadı." render={r => <>{when(r.at)} · {r.ok ? 'başarılı' : 'hatalı'} · {r.updated} güncellendi, {r.newEpisodes} yeni bölüm, {r.added} yeni anime · ≈{r.reads} okuma / {r.writes} yazma</>} />
     <h3>Günlük ücretsiz sınırlar</h3><p>Firestore: 50.000 okuma, 20.000 yazma · Hosting: 360 MB aktarım. Gerçek kullanım <a href="https://console.firebase.google.com" target="_blank" rel="noreferrer">Firebase konsolunda</a> görünür.</p></>
 }
 
 const TABS: Record<string, () => React.ReactNode> = {
-  'Durum': () => <Status />, 'Katalog': () => <Catalog />, 'Bölüm / Video / Altyazı': () => <Episodes />, 'Kullanıcılar': () => <Users />, 'AI Önerileri': () => <Suggestions />,
+  'Durum': () => <Status />, 'Katalog': () => <Catalog />, 'Bölüm / Video / Altyazı': () => <Episodes />, 'Kullanıcılar': () => <Users />,
   'Komutlar': () => <Commands />,
   'Başarısız görevler': () => <Rows name="tasks" render={t => <>{t.id} · {t.error} · {t.attempts} deneme · {when(t.at)}</>} />,
   'Hatalar': () => <Rows name="errors" render={e => <>{when(e.at)} · {e.page} · {e.message}</>} />,
