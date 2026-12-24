@@ -50,14 +50,16 @@ export const verified = () => !!auth().currentUser?.emailVerified
 export const sendVerification = () => A.sendEmailVerification(auth().currentUser!)
 
 export const collections = async (uid: string) => (rows(await F.getDocs(F.collection(db(), 'users', uid, 'collections'))) as unknown as Collection[]).sort((a, b) => a.at - b.at)
-export const saveCollection = (uid: string, c: Collection) => F.setDoc(F.doc(db(), 'users', uid, 'collections', c.id), { name: c.name, items: c.items, at: c.at })
+export const saveCollection = (uid: string, c: Collection) => F.setDoc(F.doc(db(), 'users', uid, 'collections', c.id), clean({ name: c.name, items: c.items, at: c.at }))
 export const deleteCollection = (uid: string, id: string) => F.deleteDoc(F.doc(db(), 'users', uid, 'collections', id))
 
 export const tickets = async (uid: string) => (rows(await F.getDocs(F.query(F.collection(db(), 'support'), F.where('uid', '==', uid), F.limit(50)))) as unknown as Ticket[]).sort((a, b) => b.at - a.at)
 export async function library(uid: string, kind: Kind): Promise<Entry[]> {
   return (await F.getDocs(F.query(F.collection(db(), 'users', uid, kind), F.orderBy('at', 'desc'), F.limit(60)))).docs.map(d => d.data() as Entry)
 }
-export const saveEntry = (uid: string, kind: Kind, e: Entry) => F.setDoc(F.doc(db(), 'users', uid, kind, String(e.animeId)), e)
+/** Firestore tanımsız alanları reddeder; yazmadan önce bu alanlar çıkarılır. */
+const clean = <T extends object>(o: T): T => JSON.parse(JSON.stringify(o))
+export const saveEntry = (uid: string, kind: Kind, e: Entry) => F.setDoc(F.doc(db(), 'users', uid, kind, String(e.animeId)), clean(e))
 export const removeEntry = (uid: string, kind: Kind, id: number) => F.deleteDoc(F.doc(db(), 'users', uid, kind, String(id)))
 export const getEntry = async (uid: string, kind: Kind, id: number) => (await F.getDoc(F.doc(db(), 'users', uid, kind, String(id)))).data() as Entry | undefined
 
@@ -94,6 +96,11 @@ async function audited(action: string, apply: (b: F.WriteBatch) => void) {
   await b.commit()
 }
 export const put = (path: string, data: object, action: string) => audited(action, b => b.set(F.doc(db(), path), data, { merge: true }))
+/** Moderatör de yapabilir (ör. destek yanıtı). Denetim kaydı yalnızca yönetici için yazılır; diğer roller için sessizce atlanır. */
+export async function staffUpdate(path: string, data: object, action: string) {
+  await F.setDoc(F.doc(db(), path), data, { merge: true })
+  await F.addDoc(F.collection(db(), 'logs'), { action, by: auth().currentUser!.email, at: Date.now() }).catch(() => {})
+}
 export const remove = (path: string, action: string) => audited(action, b => b.delete(F.doc(db(), path)))
 export const reportError = (message: string) => { if (app && auth().currentUser) add('errors', { message: message.slice(0, 500), page: location.pathname, at: Date.now() }).catch(() => {}) }
 

@@ -134,8 +134,8 @@ const TABS: Record<string, () => React.ReactNode> = {
   'Başarısız görevler': () => <Rows name="tasks" render={t => <>{t.id} · {t.error} · {t.attempts} deneme · {when(t.at)}</>} />,
   'Hatalar': () => <Rows name="errors" render={e => <>{when(e.at)} · {e.page} · {e.message}</>} />,
   'Destek': () => <Rows name="support" render={(s, reload) => <>{when(s.at)} · {s.email} · <b>{s.category ?? 'Genel'}</b> · {s.status ?? 'açık'}<span className="full">{s.message}</span>{s.reply && <span className="full muted">Yanıt: {s.reply}</span>}
-    <button className="chip" onClick={async () => { const reply = prompt('Yanıtın', s.reply ?? '')?.trim(); if (reply) { await db.put(`support/${s.id}`, { reply, status: 'yanıtlandı' }, `Destek yanıtı: ${s.email}`); reload() } }}>Yanıtla</button>
-    <button className="chip" onClick={async () => { await db.put(`support/${s.id}`, { status: 'kapalı' }, `Destek kapatıldı: ${s.email}`); reload() }}>Kapat</button></>} />,
+    <button className="chip" onClick={async () => { const reply = prompt('Yanıtın', s.reply ?? '')?.trim(); if (reply) { await db.staffUpdate(`support/${s.id}`, { reply, status: 'yanıtlandı' }, `Destek yanıtı: ${s.email}`); reload() } }}>Yanıtla</button>
+    <button className="chip" onClick={async () => { await db.staffUpdate(`support/${s.id}`, { status: 'kapalı' }, `Destek kapatıldı: ${s.email}`); reload() }}>Kapat</button></>} />,
   'Duyuru': () => <Announce />,
   'Sürümler': () => <><p className="muted">Geri almak için GitHub'da "Yayınla" iş akışını eski sürümün kimliğiyle çalıştırın.</p><Rows name="releases" empty="Henüz yayın yok." render={r => <details><summary>{when(r.at)} · {String(r.commit).slice(0, 7)} · {r.message} · testler: {r.tests}</summary><pre>{r.files}</pre></details>} /></>,
   'İşlem kaydı': () => <Rows name="logs" render={l => <>{when(l.at)} · {l.by} · {l.action}</>} />
