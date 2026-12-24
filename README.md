@@ -25,5 +25,4 @@ React + TypeScript + Firebase (Spark) + GitHub Actions. Ücretli servis gerektir
 ## Geliştirme
 `npm ci`, `.env.example` dosyasını `.env.local` olarak kopyalayın, `npm run dev`. Testler: `npm test`, `npm run test:rules` (Java 25 gerekir).
 - Toplu ekleme: TENKAİ CONTROL → "Toplu Ekle" (önizleme ve onay ister). Eksik bölüm bilgileri: "Eksik Raporu".
-- Video: "Video Bul" sekmesi. Google Cloud Console'da "YouTube Data API v3" açıp bir API anahtarı oluşturun ve anahtarı yalnızca panele yazın (depoya eklemeyin). Yalnızca resmi kanallardaki, Türkiye'den açılan ve gömülebilen tam bölümler önerilir. Anahtarı Cloud Console'da site adresiyle (HTTP yönlendiren) kısıtlayın.
-- Otomatik video: TENKAI AI her gece resmi kanallardaki (`@AnimeonTMSOfficialChannel`) tam bölümleri tarar. Bu iş için GitHub'da `YOUTUBE_API_KEY` adıyla bir secret tanımlanmalıdır. Secret yoksa adım atlanır.
+- YouTube entegrasyonu kaldırıldı. Yeni kaynak sistemi henüz yok; mevcut kayıtlı kaynaklar silinmedi.
