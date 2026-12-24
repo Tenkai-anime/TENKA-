@@ -78,7 +78,7 @@ function Episodes() {
   return <>
     <select aria-label="Anime" value={id} onChange={e => { setId(Number(e.target.value)); setEdit(null) }}><option value={0}>Anime seçin</option>{cat.data?.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}</select>
     {!!id && <><ul className="rows">{eps.data?.map(e => <li key={e.number}>{e.number}. {e.title} · {e.sources.length} kaynak · {e.subtitle ? 'altyazılı' : 'altyazısız'} · {e.published ? 'yayında' : 'taslak'} <button className="chip" onClick={() => open(e)}>Düzenle</button><button className="chip" onClick={() => confirm('Bölüm silinsin mi?') && run(async () => { await db.remove(`anime/${id}/episodes/${e.number}`, `Bölüm silindi ${id}/${e.number}`); eps.reload() })}>Sil</button></li>)}</ul>
-      <button className="chip" onClick={() => open({ number: (eps.data?.at(-1)?.number ?? 0) + 1, title: '', sources: [], published: true })}>+ Yeni bölüm</button></>}
+      <button className="chip" onClick={() => open({ number: (eps.data?.at(-1)?.number ?? 0) + 1, title: '', sources: [], published: false })}>+ Yeni bölüm</button></>}
     {edit && <form className="box wide" key={`${id}-${edit.number}`} onSubmit={submit}>
       <label>Bölüm no<input name="number" type="number" min={1} step={1} defaultValue={edit.number} required /></label>
       <label>Başlık<input name="title" defaultValue={edit.title} /></label>
