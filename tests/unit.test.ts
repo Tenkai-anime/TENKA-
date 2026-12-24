@@ -54,3 +54,19 @@ describe('içerik ekleme', () => {
     expect(status(anime, first)).toMatchObject({ info: true, episodes: true, verified: 0, links: 0 })
   })
 })
+
+describe('torrent ve magnet kaynakları oynatılamaz', () => {
+  it('torrent, magnet ve nyaa kaynaklarını kabul etmez; gerçek video kaynağını kabul eder', () => {
+    const list = [
+      { url: 'https://nyaa.si/download/123.torrent', label: 'T' },
+      { url: 'magnet:?xt=urn:btih:abc', label: 'M' },
+      { url: 'https://nyaa.si/view/123', label: 'N', provider: 'nyaa' },
+      { url: 'https://cdn.example.com/ep1.mp4', label: 'V' },
+      { url: 'https://www.youtube.com/watch?v=abcdefghijk', label: 'Y', provider: 'YouTube' },
+    ]
+    expect(usable(list).map(s => s.label)).toEqual(['V', 'Y'])
+  })
+  it('kırık kaynağı ve http adresini kabul etmez', () => {
+    expect(usable([{ url: 'https://a.example/v.mp4', status: 'broken' }, { url: 'http://a.example/v.mp4' }])).toHaveLength(0)
+  })
+})
