@@ -2,13 +2,14 @@
 import { initializeApp, cert } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { fetchAnime } from '../src/lib/anilist.ts'
-import type { Anime } from '../src/types.ts'
-import { airedCount, missingEpisodes, retry, safeUrl, youtubeId } from '../src/lib/logic.ts'
+import type { Anime, Episode } from '../src/types.ts'
+import { airedCount, missingEpisodes, retry, safeUrl, usable, youtubeId } from '../src/lib/logic.ts'
+import { channelPlaylists, findEpisodes, matchesTitle, minLength, toSource, type Playlist } from '../src/lib/youtube.ts'
 
 if (!process.env.FIREBASE_SERVICE_ACCOUNT) throw new Error('FIREBASE_SERVICE_ACCOUNT tanımlı değil')
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) })
 const db = getFirestore()
-const stats = { at: Date.now(), ok: true, updated: 0, newEpisodes: 0, added: 0, brokenLinks: 0, reads: 0, writes: 0 }
+const stats = { at: Date.now(), ok: true, updated: 0, newEpisodes: 0, added: 0, brokenLinks: 0, reads: 0, writes: 0, videos: 0, videoRejected: 0, youtube: 'kapalı' as string }
 const pause = () => new Promise(r => setTimeout(r, 2500)) // AniList istek sınırına saygı
 
 async function task(id: string, fn: () => Promise<void>) {
@@ -87,6 +88,40 @@ await task('video-baglantilari', async () => {
       }
     }
     if (changed) { await d.ref.update({ sources }); stats.writes++ }
+  }
+})
+
+// YouTube: yalnızca resmi kanallardaki tam bölümler, Türkiye ve gömme kontrolünden geçerse kaydedilir.
+// Mevcut kullanılabilir kaynağı olan bölüme dokunulmaz. Anahtar yoksa adım atlanır.
+const YT_CHANNELS = ['@AnimeonTMSOfficialChannel']
+const YT_ANIME_PER_RUN = 20
+await task('youtube-videolar', async () => {
+  const key = process.env.YOUTUBE_API_KEY
+  if (!key) { stats.youtube = 'anahtar yok, atlandı'; return }
+  stats.youtube = 'çalıştı'
+  const lists: Playlist[] = []
+  for (const h of YT_CHANNELS) lists.push(...await channelPlaylists(h, key))
+  if (!lists.length) throw new Error('YouTube kanal listeleri alınamadı')
+  const docs = (await db.collection('anime').get()).docs; stats.reads += docs.length
+  // Her gün farklı bir parça işlenir; böylece bütün katalog birkaç günde taranır.
+  const offset = (Math.floor(Date.now() / 86400000) * YT_ANIME_PER_RUN) % Math.max(docs.length, 1)
+  for (const doc of docs.slice(offset, offset + YT_ANIME_PER_RUN)) {
+    const a = doc.data() as Anime
+    const eps = (await doc.ref.collection('episodes').get()).docs; stats.reads += eps.length || 1
+    const need = eps.map(d => d.data() as Episode).filter(e => !usable(e.sources ?? []).length)
+    if (!need.length) continue
+    const matched = lists.filter(l => matchesTitle(l.title, [a.title, ...(a.altTitles ?? [])])).slice(0, 4)
+    if (!matched.length) continue
+    const r = await findEpisodes(matched, key, minLength(a.duration))
+    stats.videoRejected += r.rejected.length
+    const now = Date.now()
+    for (const f of r.found) {
+      const e = need.find(x => x.number === f.number)
+      if (!e) continue
+      const kept = (e.sources ?? []).filter(s => s.status !== 'broken')
+      await doc.ref.collection('episodes').doc(String(f.number)).set({ sources: [...kept, toSource(f, a.id, now)] }, { merge: true })
+      stats.videos++; stats.writes++
+    }
   }
 })
 
