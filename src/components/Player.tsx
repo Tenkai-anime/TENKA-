@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { audioName, usable, youtubeId } from '../lib/logic.ts'
+import { formatOf } from '../lib/sources.ts'
 import { reportError } from '../data/store.ts'
 import type { Episode } from '../types.ts'
 
@@ -59,6 +60,26 @@ export default function Player({ episode, start = 0, onProgress, onEnded }: Prop
   const resume = useRef(start)
   const last = useRef(start)
   const source = sources[index]
+  const isHls = !!source && source.type === 'file' && (source.format ?? formatOf(source.url)) === 'hls'
+  // HLS: Safari doğrudan oynatır; diğer tarayıcılarda hls.js kullanılır (açık kaynak, ücretsiz).
+  useEffect(() => {
+    const el = video.current
+    if (!isHls || !el || !source) return
+    if (el.canPlayType('application/vnd.apple.mpegurl')) { el.src = source.url; return }
+    let hls: { destroy(): void } | null = null, dead = false
+    import('hls.js').then(({ default: Hls }) => {
+      if (dead) return
+      if (!Hls.isSupported()) { setState('error'); return }
+      const h = new Hls()
+      hls = h
+      h.on(Hls.Events.ERROR, (_: unknown, d: { fatal: boolean; details: string }) => {
+        if (d.fatal) { setState('error'); reportError(`HLS oynatılamadı: ${d.details}`) }
+      })
+      h.loadSource(source.url)
+      h.attachMedia(el)
+    }).catch(() => setState('error'))
+    return () => { dead = true; hls?.destroy() }
+  }, [isHls, source?.url])
   const track = useMemo(() => episode.subtitle ? URL.createObjectURL(new Blob([episode.subtitle], { type: 'text/vtt' })) : '', [episode.subtitle])
   useEffect(() => () => { if (track) URL.revokeObjectURL(track) }, [track])
   if (!source) return <div className="player empty">Bu bölüm için şu anda oynatılabilir bir video yok.</div>
@@ -68,7 +89,7 @@ export default function Player({ episode, start = 0, onProgress, onEnded }: Prop
     <div className="player">
       {source.type === 'youtube'
         ? yt && <YouTube key={yt} id={yt} start={resume.current} set={setState} onProgress={onProgress} onEnded={onEnded} />
-        : <video ref={video} key={source.url} src={source.url} controls playsInline
+        : <video ref={video} key={source.url} src={isHls ? undefined : source.url} controls playsInline
             onLoadedMetadata={e => { e.currentTarget.currentTime = resume.current; setState('ready') }}
             onTimeUpdate={e => { const t = e.currentTarget.currentTime; if (Math.abs(t - last.current) >= 30) { last.current = t; onProgress(t, e.currentTarget.duration || 0) } }}
             onPause={e => onProgress(e.currentTarget.currentTime, e.currentTarget.duration || 0)} onEnded={onEnded}

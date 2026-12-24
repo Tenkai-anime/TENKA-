@@ -4,7 +4,9 @@ import * as db from '../data/store.ts'
 import { BulkAdd, Report } from './Studio.tsx'
 import { fetchAnime } from '../lib/anilist.ts'
 import { checkSubtitles, parseSubtitles, shift, toVtt } from '../lib/subtitles.ts'
-import { safeUrl, youtubeId } from '../lib/logic.ts'
+import { safeUrl } from '../lib/logic.ts'
+import { splitSourceLine, validateNewSource } from '../lib/sources.ts'
+import { checkPlayable } from '../lib/sourceCheck.ts'
 import type { Anime, Doc, Episode, Source } from '../types.ts'
 
 const when = (t: number) => t ? new Date(t).toLocaleString('tr-TR') : ''
@@ -35,18 +37,37 @@ function Catalog() {
   </>
 }
 
+function sourcesInvalid(lines: string[]) {
+  return lines.some(l => { const p = splitSourceLine(l); return !p || !p.label || !safeUrl(p.url) })
+}
+
 function Episodes() {
   const cat = useAsync(() => db.catalog(true), []), [id, setId] = useState(0), [edit, setEdit] = useState<Episode | null>(null)
   const eps = useAsync(async () => id ? db.episodes(id, true) : [], [id]), { msg, run } = useAction()
   const [vtt, setVtt] = useState(''), [problems, setProblems] = useState<string[]>([])
   const open = (e: Episode) => { setEdit(e); setVtt(e.subtitle ?? ''); setProblems([]) }
   const load = (text: string, by = 0) => { const cues = shift(parseSubtitles(text), by); setProblems(checkSubtitles(cues)); setVtt(toVtt(cues)) }
+  const user = useUser()
   const submit = (e: FormEvent<HTMLFormElement>) => {
     const f = fields(e)
-    const sources: Source[] = f.sources.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [label, url] = l.split('|').map(s => s.trim()); return edit?.sources.find(s => s.url === url && s.label === label) ?? { label, url, type: url && youtubeId(url) ? 'youtube' : 'file' } })
+    const lines = f.sources.split('\n').map(l => l.trim()).filter(Boolean)
     run(async () => {
-      if (sources.some(s => !s.url || !safeUrl(s.url))) throw new Error('Her satır "etiket | https://adres" biçiminde olmalı.')
-      if (sources.length && !f.rights) throw new Error('Kaynak eklemek için yayın hakkını onaylayın.')
+      if (!user) throw new Error('Oturum doğrulanamadı; kaynak kaydedilemiyor.')
+      if (sourcesInvalid(lines)) throw new Error('Her satır "etiket | https://adres" biçiminde olmalı.')
+      if (lines.length && !f.rights) throw new Error('Kaynak eklemek için yayın hakkını onaylayın.')
+      // Mevcut, daha önce kontrol edilmiş kaynaklar korunur; yeni kaynaklar biçim ve oynatılabilirlik denetiminden geçer.
+      const sources: Source[] = []
+      for (const line of lines) {
+        const parsed = splitSourceLine(line)!
+        const old = edit?.sources.find(s => s.url === parsed.url && s.label === parsed.label)
+        // Eski kayıtlar (checkedAt yok, YouTube veya farklı biçim) bozuk değilse olduğu gibi korunur.
+        if (old && old.status !== 'broken') { sources.push(old); continue }
+        const v = validateNewSource(parsed.url)
+        if ('error' in v) throw new Error(`"${parsed.label}": ${v.error}`)
+        const c = await checkPlayable(parsed.url, v.format)
+        if (!c.ok) throw new Error(`"${parsed.label}" oynatılamadı: ${c.reason}. Kaydedilmedi.`)
+        sources.push({ label: parsed.label, url: parsed.url, type: 'file', format: v.format, status: 'ok', checkedAt: Date.now(), rightsBy: user.uid, rightsAt: Date.now() })
+      }
       if (vtt && checkSubtitles(parseSubtitles(vtt)).some(p => /okunamadı|önce|bulunamadı/.test(p))) throw new Error('Altyazıda zaman hatası var.')
       if (vtt.length > 500_000) throw new Error('Altyazı çok büyük.')
       const n = Number(f.number)
